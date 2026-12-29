@@ -33,7 +33,43 @@ button,input,textarea{font:inherit}button{border:0;border-radius:10px;padding:11
 .toolbar input{min-width:180px}.scroll{overflow:auto;border:1px solid var(--line);border-radius:12px}table{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}td,th{text-align:left;padding:14px 13px;border-bottom:1px solid #edf1ed;vertical-align:middle}th{background:#f8faf7;color:#74847b;font-size:10px;text-transform:uppercase;letter-spacing:.7px;font-weight:700}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#fbfcfa}
 #addons{width:100%;font:12px ui-monospace,monospace;margin-top:12px;min-height:150px}.pricing-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end}.pricing-fields button{height:42px}
 .hidden{display:none!important}.hint{font-size:12px;color:var(--muted)}
-@media(max-width:760px){.wrap{padding:20px 14px 45px}.top{align-items:flex-start!important}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-grid{grid-template-columns:1fr}.pricing-fields{grid-template-columns:1fr}.card{padding:17px}.brand h1{font-size:18px}.topright .live{display:none}.section-head{align-items:flex-start;flex-direction:column}}
+/* Strict mobile viewport and overflow control */
+html{width:100%;max-width:100%;overflow-x:clip}
+body{width:100%;max-width:100%;min-width:0;overflow-x:clip}
+.wrap{width:100%;min-width:0}
+.wrap *{min-width:0}
+@media(max-width:760px){
+ html,body{width:100%;max-width:100%;overflow-x:hidden}
+ .wrap{width:100%;max-width:100%;margin:0;padding:16px 12px 40px}
+ header.top{width:100%;min-width:0;flex-wrap:wrap;align-items:center!important;gap:12px;margin-bottom:20px}
+ .brand{flex:1 1 170px;min-width:0}
+ .brand h1{font-size:17px;overflow-wrap:anywhere}
+ .topright{flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto}
+ #installApp{max-width:100%;white-space:normal;padding:9px 11px;font-size:12px}
+ .topright .live{display:none}
+ .metrics{width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .metric{min-width:0;padding:14px}
+ .metric strong{font-size:23px;overflow-wrap:anywhere}
+ .admin-grid,.pricing-fields{width:100%;grid-template-columns:minmax(0,1fr)}
+ .card{width:100%;min-width:0;margin:12px 0;padding:15px;border-radius:15px}
+ .section-head{width:100%;min-width:0;align-items:stretch;flex-direction:column}
+ .row,.toolbar{width:100%;min-width:0;align-items:stretch}
+ .row input,.toolbar input{width:100%;max-width:none;min-width:0}
+ .row button,.toolbar button{max-width:100%;white-space:normal}
+ .scroll{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+ table{min-width:760px}
+ #addons{display:block;width:100%;max-width:100%;min-width:0;resize:vertical;overflow:auto}
+ #login{width:100%;max-width:100%;margin:5vh auto;padding:20px}
+ #login .row{flex-direction:column}
+ #login .row input{width:100%;max-width:none}
+}
+@media(max-width:360px){
+ .wrap{padding-left:9px;padding-right:9px}
+ .metrics{gap:7px}
+ .metric{padding:11px}
+ .metric strong{font-size:21px}
+ #installApp{font-size:11px;padding:8px}
+}
 </style></head><body><div class="wrap"><header class="top"><div class="brand"><div class="brandmark">BE</div><div><h1>Binasari Empire</h1><p>Operations dashboard</p></div></div><div class="topright"><span class="live">ADMIN WORKSPACE</span><button id="installApp" type="button">Add to Home Screen</button></div></header><aside id="installHelp" role="status"></aside><section class="card" id="login"><h3>Welcome back</h3><p class="muted">Sign in to manage cleaning operations.</p><div class="row"><input id="token" type="password" placeholder="Admin access token" autocomplete="current-password"><button id="connect">Sign in</button></div><p class="muted">Your token is kept only in this browser tab.</p><p id="message" class="error"></p></section><main id="dashboard" class="hidden"><div class="metrics"><div class="metric"><span>Bookings loaded</span><strong id="metricBookings">—</strong></div><div class="metric"><span>Paid bookings</span><strong id="metricPaid">—</strong></div><div class="metric"><span>Subscriptions</span><strong id="metricSubs">—</strong></div><div class="metric"><span>Teams per slot</span><strong>2</strong></div></div><section class="card"><div class="section-head"><div><h2>Pricing & services</h2><p>Manage your standard cleaning rates and optional extras.</p></div></div><div class="pricing-fields"><label>Residential RM/sqft <input id="resRate" type="number" min="0.01" step=".01"></label><label>Office RM/sqft <input id="offRate" type="number" min="0.01" step=".01"></label><label>Minimum charge RM <input id="minimum" type="number" min="0" step="1"></label><button id="save">Save changes</button></div><p class="muted">Optional add-on prices · MYR</p><textarea id="addons" rows="8" style="width:100%;font:13px ui-monospace,monospace;padding:12px;border:1px solid #dce4da;border-radius:9px"></textarea></section><section class="card"><div class="section-head"><div><h2>Subscription requests</h2><p>Recurring cleaning enquiries and payment setup status.</p></div><button id="refreshSubs">Refresh</button></div><div class="scroll"><table><thead><tr><th>Reference</th><th>Customer</th><th>Plan</th><th>Start date</th><th>Monthly amount</th><th>Status</th><th>Payment</th></tr></thead><tbody id="subscriptionRows"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></section><section class="card"><div class="section-head"><div><h2>Team availability</h2><p>Daily capacity · maximum two teams per time slot.</p></div><div class="toolbar"><input id="scheduleDate" type="date"><button id="refreshSchedule">View date</button></div></div><div class="admin-grid" id="scheduleSlots"><div class="muted">Select a date to view availability.</div></div><p class="muted">Each time slot supports up to two cleaning teams. Pending payments hold a team for 15 minutes; confirmed bookings remain reserved.</p></section><section class="card"><div class="section-head"><div><h2>Booking management</h2><p>Customer appointments, payment status and completion.</p></div><button id="refresh">Refresh</button></div><div class="scroll"><table><thead><tr><th>Booking</th><th>Customer</th><th>Service</th><th>Appointment</th><th>Amount</th><th>Full payment</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"><tr><td colspan="8">Loading…</td></tr></tbody></table></div></section></main></div><script>
 let deferredInstallPrompt=null;
 const installButton=document.getElementById('installApp');
