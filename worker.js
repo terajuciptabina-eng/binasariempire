@@ -1,0 +1,103 @@
+const DEFAULTS = {
+  rates: { residential: 0.8, office: 0.65 },
+  minimum: 150,
+  addons: [
+    { id: "sofa", name: "Sofa deep clean", price: 120 },
+    { id: "mattress", name: "Mattress cleaning", price: 90 },
+    { id: "fridge", name: "Inside refrigerator", price: 45 },
+    { id: "oven", name: "Oven deep clean", price: 65 },
+    { id: "windows", name: "Interior window cleaning", price: 80 },
+    { id: "carpet", name: "Carpet extraction", price: 100 }
+  ]
+};
+const json = (data, status=200) => new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store" } });
+const corsHeaders = { "access-control-allow-origin":"*", "access-control-allow-methods":"GET,POST,OPTIONS", "access-control-allow-headers":"content-type,authorization" };
+function validEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s||""); }
+function money(n){ return Math.round((Number(n)+Number.EPSILON)*100)/100; }
+async function getConfig(env){
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key='pricing'").first();
+  if (!row) return DEFAULTS;
+  try { return { ...DEFAULTS, ...JSON.parse(row.value) }; } catch { return DEFAULTS; }
+}
+async function md5(text){
+  // MD5 implementation for ToyyibPay's documented callback signature.
+  const bytes = new TextEncoder().encode(text), words=[];
+  for(let i=0;i<bytes.length;i++) words[i>>2]=(words[i>>2]||0)|(bytes[i]<<(i%4*8));
+  words[bytes.length>>2]=(words[bytes.length>>2]||0)|(0x80<<(bytes.length%4*8));
+  const bitLen=bytes.length*8, block=((bytes.length+8>>>6)+1)*16;
+  words[block-2]=bitLen>>>0; words[block-1]=Math.floor(bitLen/4294967296);
+  let a0=0x67452301|0,b0=0xefcdab89|0,c0=0x98badcfe|0,d0=0x10325476|0;
+  const shifts=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K=Array.from({length:64},(_,i)=>Math.floor(Math.abs(Math.sin(i+1))*4294967296)|0);
+  for(let off=0;off<block;off+=16){let A=a0,B=b0,C=c0,D=d0;
+    for(let i=0;i<64;i++){let F,g;if(i<16){F=(B&C)|(~B&D);g=i}else if(i<32){F=(D&B)|(~D&C);g=(5*i+1)%16}else if(i<48){F=B^C^D;g=(3*i+5)%16}else{F=C^(B|~D);g=(7*i)%16}
+      const x=(A+F+K[i]+(words[off+g]||0))|0, rot=shifts[i];A=D;D=C;C=B;B=(B+((x<<rot)|(x>>>(32-rot))))|0;
+    }a0=(a0+A)|0;b0=(b0+B)|0;c0=(c0+C)|0;d0=(d0+D)|0;
+  }
+  return [a0,b0,c0,d0].map(n=>[0,1,2,3].map(i=>((n>>>(i*8))&255).toString(16).padStart(2,"0")).join("")).join("");
+}
+async function createBill(env, booking, origin){
+  if(!env.TOYYIBPAY_SECRET_KEY || !env.TOYYIBPAY_CATEGORY_CODE) throw new Error("Deposit payment is not configured yet. Please contact Eagle Cleaning.");
+  const amount=Math.round(booking.deposit*100);
+  const form=new URLSearchParams({
+    userSecretKey:env.TOYYIBPAY_SECRET_KEY, categoryCode:env.TOYYIBPAY_CATEGORY_CODE,
+    billName:"Eagle Cleaning Deposit", billDescription:"50 percent cleaning booking deposit",
+    billPriceSetting:"1", billPayorInfo:"1", billAmount:String(amount),
+    billReturnUrl:(env.PUBLIC_URL||origin)+"/?payment=success",
+    billCallbackUrl:(env.PUBLIC_URL||origin)+"/api/payments/toyyibpay/callback",
+    billExternalReferenceNo:booking.id, billTo:booking.name, billEmail:booking.email, billPhone:booking.phone,
+    billPaymentChannel:"0", billChargeToCustomer:"0", billExpiryDays:"1"
+  });
+  const response=await fetch("https://toyyibpay.com/index.php/api/createBill",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
+  const raw=await response.text();let result;try{result=JSON.parse(raw)}catch{throw new Error("Payment gateway returned an invalid response")}
+  if(!response.ok || !Array.isArray(result) || !result[0]?.BillCode) throw new Error("Unable to create deposit payment bill");
+  return "https://toyyibpay.com/"+result[0].BillCode;
+}
+export default {
+ async fetch(request,env){
+  const url=new URL(request.url), path=url.pathname;
+  if(request.method==="OPTIONS") return new Response(null,{headers:corsHeaders});
+  try{
+   if(path==="/api/config" && request.method==="GET"){const cfg=await getConfig(env);return json(cfg);}
+   if(path==="/api/bookings" && request.method==="POST"){
+    const p=await request.json();
+    const required=["service","sqft","date","slot","address","name","phone","email"];
+    if(required.some(k=>!p[k]) || !["residential","office"].includes(p.service) || !validEmail(p.email)) return json({error:"Please complete all required fields with valid details."},400);
+    const sqft=Number(p.sqft);if(!Number.isFinite(sqft)||sqft<100||sqft>100000)return json({error:"Area must be between 100 and 100,000 sqft."},400);
+    const date=new Date(p.date+"T00:00:00Z");if(Number.isNaN(date.getTime())||date.toISOString().slice(0,10)!==p.date||p.date<=new Date().toISOString().slice(0,10))return json({error:"Choose a future service date."},400);
+    const cfg=await getConfig(env), allowed=new Set(cfg.addons.map(a=>a.id)), ids=Array.isArray(p.addons)?[...new Set(p.addons)].filter(id=>allowed.has(id)):[];
+    const base=money(Math.max(Number(cfg.minimum||0),sqft*Number(cfg.rates[p.service]||0)));
+    const extras=money(ids.reduce((s,id)=>s+Number(cfg.addons.find(a=>a.id===id)?.price||0),0));
+    const total=money(base+extras), deposit=money(total/2);
+    if(total<=0)return json({error:"Pricing is not configured. Please contact the cleaning team."},503);
+    const id="EC-"+crypto.randomUUID().slice(0,8).toUpperCase();
+    await env.DB.prepare("INSERT INTO bookings (id,service,sqft,addons_json,base_amount,addon_amount,total_amount,deposit_amount,balance_amount,service_date,time_slot,address,customer_name,phone,email,notes,status,deposit_status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(id,p.service,sqft,JSON.stringify(ids),base,extras,total,deposit,deposit,p.date,p.slot,String(p.address).slice(0,250),String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.notes||"").slice(0,500),"pending_payment","unpaid",new Date().toISOString()).run();
+    try{
+      const paymentUrl=await createBill(env,{id,name:p.name,email:p.email,phone:p.phone,deposit},url.origin);
+      await env.DB.prepare("UPDATE bookings SET payment_url=? WHERE id=?").bind(paymentUrl,id).run();
+      return json({bookingId:id,paymentUrl,deposit,balance,total});
+    }catch(e){await env.DB.prepare("UPDATE bookings SET status='payment_setup_error' WHERE id=?").bind(id).run();return json({error:e.message,bookingId:id},503)}
+   }
+   if(path==="/api/payments/toyyibpay/callback" && request.method==="POST"){
+    const p=await request.formData(), status=String(p.get("status")||""), order=String(p.get("order_id")||""), ref=String(p.get("refno")||""), received=String(p.get("hash")||"");
+    const expected=await md5(String(env.TOYYIBPAY_SECRET_KEY||"")+status+order+ref+"ok");
+    if(!env.TOYYIBPAY_SECRET_KEY || !received || expected.toLowerCase()!==received.toLowerCase())return new Response("Invalid callback signature",{status:401});
+    const booking=await env.DB.prepare("SELECT id FROM bookings WHERE id=?").bind(order).first();if(!booking)return new Response("Booking not found",{status:404});
+    if(status==="1")await env.DB.prepare("UPDATE bookings SET deposit_status='paid',status='confirmed',payment_reference=?,paid_at=? WHERE id=?").bind(ref,new Date().toISOString(),order).run();
+    else if(status==="3")await env.DB.prepare("UPDATE bookings SET deposit_status='failed',status='payment_failed',payment_reference=? WHERE id=?").bind(ref,order).run();
+    return new Response("OK");
+   }
+   if(path==="/api/admin/bookings" && request.method==="GET"){
+    if(!env.ADMIN_TOKEN || request.headers.get("authorization")!=="Bearer "+env.ADMIN_TOKEN)return json({error:"Unauthorized"},401);
+    const {results}=await env.DB.prepare("SELECT * FROM bookings ORDER BY created_at DESC LIMIT 200").all();return json({bookings:results});
+   }
+   if(path==="/api/admin/pricing" && request.method==="POST"){
+    if(!env.ADMIN_TOKEN || request.headers.get("authorization")!=="Bearer "+env.ADMIN_TOKEN)return json({error:"Unauthorized"},401);
+    const cfg=await request.json();if(!cfg.rates||!Array.isArray(cfg.addons)||!Number.isFinite(Number(cfg.minimum)))return json({error:"Invalid pricing settings"},400);
+    await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('pricing',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(cfg)).run();return json({success:true});
+   }
+   return json({error:"Not found"},404);
+  }catch(e){return json({error:"Server error",detail:env.ENVIRONMENT==="development"?String(e):undefined},500)}
+ }
+};
