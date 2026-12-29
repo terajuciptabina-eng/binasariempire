@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#102a25">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><meta name="description" content="Professional residential and office deep cleaning. Get an instant sqft-based quote and book online with a 100% payment.">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><meta name="description" content="Professional residential and office deep cleaning. Get an instant sqft-based quote and book online.">
 <link rel="canonical" href="https://binasariempire.hellogomogie.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Binasari Empire">
@@ -86,7 +86,7 @@
 }
 @media(prefers-reduced-motion:reduce){.hero-slide{transition:none}}
 
-.subscribe-offer{margin-top:22px;padding:18px;border:1px solid #ffffff30;border-radius:17px;background:#0b2b24;color:#fff}.subscribe-offer h3{font-size:19px;margin:8px 0;color:#fff}.subscribe-offer p{font-size:12px;line-height:1.6;color:#d7e5dc;margin:0 0 14px}.subscribe-offer .eyebrow{color:var(--lime)}.subscribe-offer .eyebrow:before{background:var(--lime)}.subscription-details{margin-top:22px}.subscription-details[hidden]{display:none}.subscribe-price{margin:18px 0;padding:16px;border-radius:14px;background:#edf4e3;display:grid;gap:5px;color:var(--forest)}.subscribe-price strong{font-size:28px}.subscribe-price small{color:#68766f}
+.subscribe-offer{margin-top:22px;padding:22px;border:1px solid #355f50;border-radius:17px;background:#0b2b24;color:#fff;box-shadow:0 10px 26px #061d1730}.subscribe-offer h3{font-size:20px;margin:10px 0;color:#fff;line-height:1.25}.subscribe-offer p{font-size:14px;line-height:1.65;color:#e0ebe5;margin:0 0 18px}.subscribe-offer .eyebrow{color:var(--lime)}.subscribe-offer .eyebrow:before{background:var(--lime)}.subscription-details{margin-top:22px}.subscription-details[hidden]{display:none}.subscribe-price{margin:18px 0;padding:16px;border-radius:14px;background:#edf4e3;display:grid;gap:5px;color:var(--forest)}.subscribe-price strong{font-size:28px}.subscribe-price small{color:#68766f}
 </style>
 </head>
 <body>
@@ -104,7 +104,7 @@
 <div class="hero-slide" data-slide="2"><img src="https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=1200&q=85" alt="Bright clean modern kitchen interior"><div class="hero-slide-caption"><small>Kitchen &amp; detail cleaning</small><strong>Care in every corner.</strong></div></div>
 </div>
 <div class="float-card"><span class="float-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18h16M6 18V9l6-4 6 4v9M9 18v-5h6v5"/></svg></span><span><strong>Every detail matters</strong><small>Beyond the everyday clean</small></span></div>
-<div class="float-rating"><strong>100% payment</strong><small>Full payment upfront</small></div>
+
 <div class="carousel-controls" aria-label="Gallery controls"><button class="carousel-arrow" id="carouselPrev" type="button" aria-label="Previous image">‹</button><div class="carousel-dots"><button class="carousel-dot" type="button" data-go="0" aria-label="Show image 1" aria-current="true"></button><button class="carousel-dot" type="button" data-go="1" aria-label="Show image 2" aria-current="false"></button><button class="carousel-dot" type="button" data-go="2" aria-label="Show image 3" aria-current="false"></button></div><button class="carousel-arrow" id="carouselNext" type="button" aria-label="Next image">›</button></div>
 </div>
 </div></section>
@@ -174,7 +174,8 @@ $('subscriptionForm').addEventListener('submit',async e=>{
  const btn=$('subSubmit');btn.disabled=true;btn.textContent='Submitting request…';
  try{const r=await fetch('/api/subscriptions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to submit request');$('modalTitle').textContent='Subscription request received';$('modalText').textContent='Reference '+d.subscriptionId+'. Estimated monthly amount: '+money(d.monthlyAmount)+'. Your plan is awaiting payment setup and is not active yet. Our team will contact you to confirm the schedule.';$('modal').classList.add('show');f.reset();$('subscriptionDetails').hidden=true;subCalc()}catch(err){toast(err.message)}finally{btn.disabled=false;btn.textContent='Request subscription ↗'}
 });
-\nasync function loadConfig(){try{const r=await fetch('/api/config');if(!r.ok)throw Error();config=await r.json();renderAddons()}catch(e){config={rates:{residential:0.8,office:0.65},minimum:150,addons:[{id:'sofa',name:'Sofa deep clean',price:120},{id:'mattress',name:'Mattress cleaning',price:90},{id:'fridge',name:'Inside refrigerator',price:45},{id:'oven',name:'Oven deep clean',price:65},{id:'windows',name:'Interior window cleaning',price:80},{id:'carpet',name:'Carpet extraction',price:100}]};renderAddons();subCalc();toast('Showing indicative rates. Live booking requires the service API to be configured.')}calc();subCalc()}
+
+async function loadConfig(){try{const r=await fetch('/api/config');if(!r.ok)throw Error();config=await r.json();renderAddons()}catch(e){config={rates:{residential:0.8,office:0.65},minimum:150,addons:[{id:'sofa',name:'Sofa deep clean',price:120},{id:'mattress',name:'Mattress cleaning',price:90},{id:'fridge',name:'Inside refrigerator',price:45},{id:'oven',name:'Oven deep clean',price:65},{id:'windows',name:'Interior window cleaning',price:80},{id:'carpet',name:'Carpet extraction',price:100}]};renderAddons();subCalc();toast('Showing indicative rates. Live booking requires the service API to be configured.')}calc();subCalc()}
 async function book(){const form=$('bookingForm');if(!form.reportValidity())return;const q=calc();if(q.total<=0){toast('Online booking is not yet configured. Please contact the cleaning team.');return}const payload={service:q.type,sqft:q.area,addons:q.addons,date:$('date').value,slot:$('slot').value,address:$('address').value,name:$('name').value,phone:$('phone').value,email:$('email').value,notes:$('notes').value};$('bookBtn').disabled=true;$('bookBtn').textContent='Preparing secure payment…';try{const r=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to create booking');if(data.paymentUrl){location.href=data.paymentUrl}else{throw Error('Payment gateway is not configured. Booking was not confirmed.')}}catch(e){toast(e.message)}finally{$('bookBtn').disabled=false;$('bookBtn').textContent='Continue to full payment ↗'}}
 $('bookBtn').addEventListener('click',book);['service','sqft'].forEach(id=>$(id).addEventListener('input',calc));$('year').textContent=new Date().getFullYear();const d=new Date();d.setDate(d.getDate()+1);$('date').min=d.toISOString().slice(0,10);$('date').value=$('date').min;loadConfig();
 let deferredInstallPrompt=null;
