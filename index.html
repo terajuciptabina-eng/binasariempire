@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#102a25">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
@@ -87,6 +87,28 @@
 @media(prefers-reduced-motion:reduce){.hero-slide{transition:none}}
 
 .subscribe-offer{margin-top:22px;padding:22px;border:1px solid #355f50;border-radius:17px;background:#0b2b24;color:#fff;box-shadow:0 10px 26px #061d1730}.subscribe-offer h3{font-size:20px;margin:10px 0;color:#fff;line-height:1.25}.subscribe-offer p{font-size:14px;line-height:1.65;color:#e0ebe5;margin:0 0 18px}.subscribe-offer .eyebrow{color:var(--lime)}.subscribe-offer .eyebrow:before{background:var(--lime)}.subscription-details{margin-top:22px}.subscription-details[hidden]{display:none}.subscribe-price{margin:18px 0;padding:16px;border-radius:14px;background:#edf4e3;display:grid;gap:5px;color:var(--forest)}.subscribe-price strong{font-size:28px}.subscribe-price small{color:#68766f}
+
+/* Match the admin mobile viewport: prevent page zoom and horizontal overflow. */
+html{width:100%;max-width:100%;overflow-x:clip;touch-action:pan-x pan-y}
+body{width:100%;max-width:100%;min-width:0;overflow-x:clip;touch-action:pan-x pan-y}
+@media(max-width:760px){
+ html,body{width:100%;max-width:100%;overflow-x:hidden}
+ .wrap,header,main,section,.hero-grid,.booking-grid,.panel,.summary,.footer-inner{min-width:0;max-width:100%}
+ .wrap{width:100%;padding-left:15px;padding-right:15px}
+ .hero-grid>* , .booking-grid>*{min-width:0;max-width:100%}
+ .hero-visual{width:100%;max-width:100%;margin-left:0;margin-right:0}
+ .services,.how,.fields,.addons{width:100%;min-width:0}
+ .service,.step,.field,.addon{min-width:0;max-width:100%}
+ .field input,.field select,.field textarea,.btn,.navbtn,.install-btn{max-width:100%;min-width:0}
+ .footer-inner{flex-wrap:wrap}
+}
+@media(max-width:520px){
+ .wrap{width:100%;padding-left:15px;padding-right:15px}
+ .hero h1{overflow-wrap:anywhere}
+ .hero-visual{width:100%;max-width:100%}
+ .panel,.summary{padding:19px;overflow-wrap:anywhere}
+}
+button,input,select,textarea,a{touch-action:manipulation}
 </style>
 </head>
 <body>
