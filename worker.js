@@ -72,7 +72,7 @@ export default {
     if(total<=0)return json({error:"Pricing is not configured. Please contact the cleaning team."},503);
     const id="EC-"+crypto.randomUUID().slice(0,8).toUpperCase();
     await env.DB.prepare("INSERT INTO bookings (id,service,sqft,addons_json,base_amount,addon_amount,total_amount,deposit_amount,balance_amount,service_date,time_slot,address,customer_name,phone,email,notes,status,deposit_status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-    .bind(id,p.service,sqft,JSON.stringify(ids),base,extras,total,deposit,deposit,p.date,p.slot,String(p.address).slice(0,250),String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.notes||"").slice(0,500),"pending_payment","unpaid",new Date().toISOString()).run();
+    .bind(id,p.service,sqft,JSON.stringify(ids),base,extras,total,deposit,0,p.date,p.slot,String(p.address).slice(0,250),String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.notes||"").slice(0,500),"pending_payment","unpaid",new Date().toISOString()).run();
     try{
       const paymentUrl=await createBill(env,{id,name:p.name,email:p.email,phone:p.phone,total},url.origin);
       await env.DB.prepare("UPDATE bookings SET payment_url=? WHERE id=?").bind(paymentUrl,id).run();
