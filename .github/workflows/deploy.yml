@@ -50,6 +50,12 @@ jobs:
           printf '%s' "$TOYYIBPAY_SECRET_KEY" | wrangler secret put TOYYIBPAY_SECRET_KEY
           printf '%s' "$TOYYIBPAY_CATEGORY_CODE" | wrangler secret put TOYYIBPAY_CATEGORY_CODE
           printf '%s' "$ADMIN_TOKEN" | wrangler secret put ADMIN_TOKEN
+      - name: Generate crawler-compatible PNG social preview
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          rsvg-convert --width 1200 --height 630 og-image.svg > og-image.png
+          file og-image.png
       - name: Deploy Worker and static site
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
