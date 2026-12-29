@@ -1,4 +1,4 @@
-# Eagle Cleaning
+# Binasari Empire
 
 Mobile-first web booking platform for residential and office deep cleaning.
 
@@ -7,8 +7,8 @@ Mobile-first web booking platform for residential and office deep cleaning.
 - Sqft-based instant estimates for residential and office cleaning.
 - Optional fixed-price cleaning add-ons.
 - Booking form with preferred date, time window and service address.
-- 50% deposit payment via ToyyibPay.
-- Remaining 50% balance due after the cleaning is completed on the same day.
+- Full upfront payment via ToyyibPay.
+- Booking is confirmed only after full payment succeeds.
 - Cloudflare Worker API, Cloudflare D1 storage and a token-protected admin dashboard.
 - Admin pricing and booking views at `/admin.html`.
 
@@ -34,7 +34,7 @@ Add-ons are stored in the D1 `settings` table and can be edited in the admin das
    - `TOYYIBPAY_CATEGORY_CODE` — existing ToyyibPay category code.
    - `ADMIN_TOKEN` — long random admin token.
 5. Set `PUBLIC_URL` in `wrangler.toml` to the final HTTPS website URL.
-6. Add these GitHub Actions repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `TOYYIBPAY_SECRET_KEY`, `TOYYIBPAY_CATEGORY_CODE`, and `EAGLE_ADMIN_TOKEN`. Run the `Deploy Eagle Cleaning` workflow manually from GitHub Actions after adding the secrets. It applies the D1 schema, sets encrypted Worker secrets and deploys the site.
+6. Add these GitHub Actions repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `TOYYIBPAY_SECRET_KEY`, `TOYYIBPAY_CATEGORY_CODE`, and `EAGLE_ADMIN_TOKEN`. Run the `Deploy Binasari Empire` workflow manually from GitHub Actions after adding the secrets. It applies the D1 schema, sets encrypted Worker secrets and deploys the site.
 
 The Worker creates a fixed-amount ToyyibPay bill for exactly 50% of the server-calculated booking total. It only marks a booking confirmed after receiving and validating ToyyibPay's callback signature. Never put the ToyyibPay secret or admin token in frontend code.
 
