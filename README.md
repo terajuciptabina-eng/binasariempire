@@ -27,14 +27,14 @@ Add-ons are stored in the D1 `settings` table and can be edited in the admin das
 ## Cloudflare setup
 
 1. Create a Cloudflare D1 database named `eaglecleaning`.
-2. Copy the database ID into `wrangler.toml`.
+2. Add the database ID as the GitHub Actions secret `CLOUDFLARE_D1_DATABASE_ID`. The deployment workflow injects it into `wrangler.toml` during deployment.
 3. Run `npx wrangler d1 execute eaglecleaning --remote --file=schema.sql`.
 4. Set Worker secrets:
    - `TOYYIBPAY_SECRET_KEY` — ToyyibPay user secret key.
    - `TOYYIBPAY_CATEGORY_CODE` — existing ToyyibPay category code.
    - `ADMIN_TOKEN` — long random admin token.
 5. Set `PUBLIC_URL` in `wrangler.toml` to the final HTTPS website URL.
-6. Deploy with `npx wrangler deploy`.
+6. Add these GitHub Actions repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `TOYYIBPAY_SECRET_KEY`, `TOYYIBPAY_CATEGORY_CODE`, and `EAGLE_ADMIN_TOKEN`. A push to `main` or manual workflow run will apply the D1 schema, set encrypted Worker secrets and deploy the site.
 
 The Worker creates a fixed-amount ToyyibPay bill for exactly 50% of the server-calculated booking total. It only marks a booking confirmed after receiving and validating ToyyibPay's callback signature. Never put the ToyyibPay secret or admin token in frontend code.
 
