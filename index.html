@@ -181,7 +181,7 @@ async function checkSlotAvailability(){
  const date=$('date').value,slot=$('slot').value,info=$('slotAvailability'),button=$('bookBtn');
  if(!date){info.textContent='Choose a date to check availability.';button.disabled=true;return}
  info.textContent='Checking slot availability…';button.disabled=true;
- try{const r=await fetch('/api/availability?date='+encodeURIComponent(date)+'&slot='+encodeURIComponent(slot));const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to check availability');if(d.available){info.textContent='✓ This time slot is available.';button.disabled=false}else{info.textContent='✕ This slot is fully booked. Please choose another time or date.';button.disabled=true}}
+ try{const r=await fetch('/api/availability?date='+encodeURIComponent(date)+'&slot='+encodeURIComponent(slot));const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to check availability');if(d.available){info.textContent='✓ Available — '+d.remainingTeams+' of 2 cleaning teams available.';button.disabled=false}else{info.textContent='✕ Both cleaning teams are booked. Please choose another time or date.';button.disabled=true}}
  catch(e){info.textContent='Availability could not be checked. Please try again.';button.disabled=true}
 }
 $('date').addEventListener('change',checkSlotAvailability);$('slot').addEventListener('change',checkSlotAvailability);
