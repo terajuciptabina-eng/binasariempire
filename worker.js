@@ -101,6 +101,25 @@ export default {
     }else if(status==="3" && !isBalance)await env.DB.prepare("UPDATE bookings SET deposit_status='failed',status='payment_failed',payment_reference=? WHERE id=?").bind(ref,bookingId).run();
     return new Response("OK");
    }
+
+   if(path==="/api/subscriptions" && request.method==="POST"){
+    const p=await request.json();
+    const required=["service","sqft","frequency","startDate","slot","address","name","phone","email"];
+    if(required.some(k=>!p[k]) || !["residential","office"].includes(p.service) || !["weekly","fortnightly","monthly"].includes(p.frequency) || !validEmail(p.email)) return json({error:"Please complete all required subscription details."},400);
+    const sqft=Number(p.sqft);if(!Number.isFinite(sqft)||sqft<100||sqft>100000)return json({error:"Area must be between 100 and 100,000 sqft."},400);
+    const start=new Date(p.startDate+"T00:00:00Z");if(Number.isNaN(start.getTime())||start.toISOString().slice(0,10)!==p.startDate||p.startDate<new Date().toISOString().slice(0,10))return json({error:"Choose a valid future start date."},400);
+    const cfg=await getConfig(env), rate=Number(cfg.rates[p.service]||0), visit=money(Math.max(Number(cfg.minimum||0),sqft*rate));
+    if(visit<=0)return json({error:"Pricing is not configured."},503);
+    const visits={weekly:4,fortnightly:2,monthly:1}[p.frequency], original=money(visit*visits), discounted=money(original*0.9), discountedVisit=money(visit*0.9);
+    const id="BES-"+crypto.randomUUID().slice(0,8).toUpperCase();
+    await env.DB.prepare("INSERT INTO subscriptions (id,service,sqft,frequency,visits_per_month,rate_per_sqft,original_visit_amount,discounted_visit_amount,original_monthly_amount,discount_percent,monthly_amount,customer_name,phone,email,address,preferred_slot,start_date,notes,status,payment_provider,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(id,p.service,sqft,p.frequency,visits,rate,visit,discountedVisit,original,10,discounted,String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.address).slice(0,250),String(p.slot).slice(0,30),p.startDate,String(p.notes||"").slice(0,500),"awaiting_payment","not_configured",new Date().toISOString()).run();
+    return json({subscriptionId:id,status:"awaiting_payment",paymentConfigured:false,visitsPerMonth:visits,originalMonthlyAmount:original,discountPercent:10,monthlyAmount:discounted,discountedVisitAmount:discountedVisit},201);
+   }
+   if(path==="/api/admin/subscriptions" && request.method==="GET"){
+    if(!env.ADMIN_TOKEN || request.headers.get("authorization")!=="Bearer "+env.ADMIN_TOKEN)return json({error:"Unauthorized"},401);
+    const {results}=await env.DB.prepare("SELECT * FROM subscriptions ORDER BY created_at DESC LIMIT 200").all();return json({subscriptions:results});
+   }
    if(path==="/api/admin/bookings" && request.method==="GET"){
     if(!env.ADMIN_TOKEN || request.headers.get("authorization")!=="Bearer "+env.ADMIN_TOKEN)return json({error:"Unauthorized"},401);
     const {results}=await env.DB.prepare("SELECT * FROM bookings ORDER BY created_at DESC LIMIT 200").all();return json({bookings:results});
