@@ -28,15 +28,15 @@ Add-ons are stored in the D1 `settings` table and can be edited in the admin das
 
 1. Create a new Cloudflare D1 database named `binasariempire` for this project.
 2. Add the database ID as the GitHub Actions secret `CLOUDFLARE_D1_DATABASE_ID`. The deployment workflow injects it into `wrangler.toml` during deployment.
-3. Apply the schema to the existing D1 database using the configured database binding.
+3. The GitHub Actions deployment applies `schema.sql` to the new D1 database automatically.
 4. Set Worker secrets:
    - `TOYYIBPAY_SECRET_KEY` — ToyyibPay user secret key.
    - `TOYYIBPAY_CATEGORY_CODE` — existing ToyyibPay category code.
    - `ADMIN_TOKEN` — long random admin token.
-5. Set `PUBLIC_URL` in `wrangler.toml` to the final HTTPS website URL.
-6. Add these GitHub Actions repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `TOYYIBPAY_SECRET_KEY`, `TOYYIBPAY_CATEGORY_CODE`, and `BINASARI_ADMIN_TOKEN`. Run the `Deploy Binasari Empire` workflow manually from GitHub Actions after adding the secrets. It applies the D1 schema, sets encrypted Worker secrets and deploys the site.
+5. The production URL is `https://binasariempire.hellogomogie.com` and is configured in `wrangler.toml`.
+6. Add these GitHub Actions repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `TOYYIBPAY_SECRET_KEY`, `TOYYIBPAY_CATEGORY_CODE`, and `BINASARI_ADMIN_TOKEN`. The `Deploy Binasari Empire` workflow runs on pushes to `main` and can also be started manually. It applies the D1 schema, sets encrypted Worker secrets and deploys the site.
 
-The Worker creates a ToyyibPay bill for 100% of the server-calculated booking total. It only marks a booking confirmed after receiving and validating ToyyibPay's callback signature. Never put the ToyyibPay secret or admin token in frontend code.
+New booking references use the `BE-` prefix. The Worker creates a ToyyibPay bill for 100% of the server-calculated booking total. It only marks a booking confirmed after receiving and validating ToyyibPay's callback signature. Never put the ToyyibPay secret or admin token in frontend code.
 
 ## Admin
 
