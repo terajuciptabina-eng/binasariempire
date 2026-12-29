@@ -83,9 +83,18 @@ export default {
     const p=await request.formData(), status=String(p.get("status")||""), order=String(p.get("order_id")||""), ref=String(p.get("refno")||""), received=String(p.get("hash")||"");
     const expected=await md5(String(env.TOYYIBPAY_SECRET_KEY||"")+status+order+ref+"ok");
     if(!env.TOYYIBPAY_SECRET_KEY || !received || expected.toLowerCase()!==received.toLowerCase())return new Response("Invalid callback signature",{status:401});
-    const booking=await env.DB.prepare("SELECT id FROM bookings WHERE id=?").bind(order).first();if(!booking)return new Response("Booking not found",{status:404});
-    if(status==="1")await env.DB.prepare("UPDATE bookings SET deposit_status='paid',status='confirmed',payment_reference=?,paid_at=? WHERE id=?").bind(ref,new Date().toISOString(),order).run();
-    else if(status==="3")await env.DB.prepare("UPDATE bookings SET deposit_status='failed',status='payment_failed',payment_reference=? WHERE id=?").bind(ref,order).run();
+    const booking=await env.DB.prepare("SELECT id,deposit_amount,payment_url FROM bookings WHERE id=?").bind(order).first();if(!booking)return new Response("Booking not found",{status:404});
+    if(status==="1"){
+      const billCode=String(p.get("billcode")||"");
+      const savedCode=String(booking.payment_url||"").split("/").pop();
+      if(!billCode || billCode!==savedCode)return new Response("Bill code mismatch",{status:400});
+      const verifyForm=new URLSearchParams({userSecretKey:env.TOYYIBPAY_SECRET_KEY,billCode,billpaymentStatus:"1"});
+      const verifyResponse=await fetch("https://toyyibpay.com/index.php/api/getBillTransactions",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:verifyForm});
+      const verifyRaw=await verifyResponse.text();let transactions;try{transactions=JSON.parse(verifyRaw)}catch{return new Response("Unable to verify transaction",{status:502})}
+      const verified=Array.isArray(transactions)&&transactions.some(t=>t.billExternalReferenceNo===order&&t.billpaymentStatus==="1"&&Math.abs(Number(t.billpaymentAmount)-Number(booking.deposit_amount))<0.005);
+      if(!verifyResponse.ok||!verified)return new Response("Payment transaction does not match booking",{status:400});
+      await env.DB.prepare("UPDATE bookings SET deposit_status='paid',status='confirmed',payment_reference=?,paid_at=? WHERE id=?").bind(ref,new Date().toISOString(),order).run();
+    }else if(status==="3")await env.DB.prepare("UPDATE bookings SET deposit_status='failed',status='payment_failed',payment_reference=? WHERE id=?").bind(ref,order).run();
     return new Response("OK");
    }
    if(path==="/api/admin/bookings" && request.method==="GET"){
