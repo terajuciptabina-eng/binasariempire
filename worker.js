@@ -36,16 +36,16 @@ async function md5(text){
   }
   return [a0,b0,c0,d0].map(n=>[0,1,2,3].map(i=>((n>>>(i*8))&255).toString(16).padStart(2,"0")).join("")).join("");
 }
-async function createBill(env, booking, origin, paymentType="deposit"){
-  if(!env.TOYYIBPAY_SECRET_KEY || !env.TOYYIBPAY_CATEGORY_CODE) throw new Error("Deposit payment is not configured yet. Please contact Eagle Cleaning.");
-  const amount=Math.round((paymentType==="balance"?booking.balance:booking.deposit)*100);
+async function createBill(env, booking, origin){
+  if(!env.TOYYIBPAY_SECRET_KEY || !env.TOYYIBPAY_CATEGORY_CODE) throw new Error("Full payment is not configured yet. Please contact Eagle Cleaning.");
+  const amount=Math.round(Number(booking.total)*100);
   const form=new URLSearchParams({
     userSecretKey:env.TOYYIBPAY_SECRET_KEY, categoryCode:env.TOYYIBPAY_CATEGORY_CODE,
-    billName:paymentType==="balance"?"Eagle Cleaning Balance":"Eagle Cleaning Deposit", billDescription:paymentType==="balance"?"Remaining 50 percent after cleaning completion":"50 percent cleaning booking deposit",
+    billName:"Eagle Cleaning Full Payment", billDescription:"Full payment for Eagle Cleaning booking",
     billPriceSetting:"1", billPayorInfo:"1", billAmount:String(amount),
     billReturnUrl:(env.PUBLIC_URL||origin)+"/?payment=success",
     billCallbackUrl:(env.PUBLIC_URL||origin)+"/api/payments/toyyibpay/callback",
-    billExternalReferenceNo:paymentType==="balance"?booking.id+"-BAL":booking.id, billTo:booking.name, billEmail:booking.email, billPhone:String(booking.phone||"").replace(/\D/g,""),
+    billExternalReferenceNo:booking.id, billTo:booking.name, billEmail:booking.email, billPhone:String(booking.phone||"").replace(/\D/g,""),
     billPaymentChannel:"0", billChargeToCustomer:"0", billExpiryDays:"1"
   });
   const response=await fetch("https://toyyibpay.com/index.php/api/createBill",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
@@ -68,35 +68,35 @@ export default {
     const cfg=await getConfig(env), allowed=new Set(cfg.addons.map(a=>a.id)), ids=Array.isArray(p.addons)?[...new Set(p.addons)].filter(id=>allowed.has(id)):[];
     const base=money(Math.max(Number(cfg.minimum||0),sqft*Number(cfg.rates[p.service]||0)));
     const extras=money(ids.reduce((s,id)=>s+Number(cfg.addons.find(a=>a.id===id)?.price||0),0));
-    const total=money(base+extras), deposit=money(total/2);
+    const total=money(base+extras), deposit=total;
     if(total<=0)return json({error:"Pricing is not configured. Please contact the cleaning team."},503);
     const id="EC-"+crypto.randomUUID().slice(0,8).toUpperCase();
     await env.DB.prepare("INSERT INTO bookings (id,service,sqft,addons_json,base_amount,addon_amount,total_amount,deposit_amount,balance_amount,service_date,time_slot,address,customer_name,phone,email,notes,status,deposit_status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .bind(id,p.service,sqft,JSON.stringify(ids),base,extras,total,deposit,deposit,p.date,p.slot,String(p.address).slice(0,250),String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.notes||"").slice(0,500),"pending_payment","unpaid",new Date().toISOString()).run();
     try{
-      const paymentUrl=await createBill(env,{id,name:p.name,email:p.email,phone:p.phone,deposit},url.origin);
+      const paymentUrl=await createBill(env,{id,name:p.name,email:p.email,phone:p.phone,total},url.origin);
       await env.DB.prepare("UPDATE bookings SET payment_url=? WHERE id=?").bind(paymentUrl,id).run();
-      return json({bookingId:id,paymentUrl,deposit,balance,total});
+      return json({bookingId:id,paymentUrl,total,amountDue:total});
     }catch(e){await env.DB.prepare("UPDATE bookings SET status='payment_setup_error' WHERE id=?").bind(id).run();return json({error:e.message,bookingId:id},503)}
    }
    if(path==="/api/payments/toyyibpay/callback" && request.method==="POST"){
     const p=await request.formData(), status=String(p.get("status")||""), order=String(p.get("order_id")||""), ref=String(p.get("refno")||""), received=String(p.get("hash")||"");
     const expected=await md5(String(env.TOYYIBPAY_SECRET_KEY||"")+status+order+ref+"ok");
     if(!env.TOYYIBPAY_SECRET_KEY || !received || expected.toLowerCase()!==received.toLowerCase())return new Response("Invalid callback signature",{status:401});
-    const isBalance=order.endsWith("-BAL"), bookingId=isBalance?order.slice(0,-4):order;
-    const booking=await env.DB.prepare("SELECT id,deposit_amount,balance_amount,payment_url,balance_payment_url,status FROM bookings WHERE id=?").bind(bookingId).first();if(!booking)return new Response("Booking not found",{status:404});
+    const isBalance=false, bookingId=order;
+    const booking=await env.DB.prepare("SELECT id,total_amount,deposit_amount,balance_amount,payment_url,balance_payment_url,status FROM bookings WHERE id=?").bind(bookingId).first();if(!booking)return new Response("Booking not found",{status:404});
     if(status==="1"){
-      if(isBalance && booking.status!=="completed")return new Response("Service is not marked completed",{status:409});
+      
       const billCode=String(p.get("billcode")||"");
       const savedCode=String((isBalance?booking.balance_payment_url:booking.payment_url)||"").split("/").pop();
       if(!billCode || billCode!==savedCode)return new Response("Bill code mismatch",{status:400});
       const verifyForm=new URLSearchParams({userSecretKey:env.TOYYIBPAY_SECRET_KEY,billCode,billpaymentStatus:"1"});
       const verifyResponse=await fetch("https://toyyibpay.com/index.php/api/getBillTransactions",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:verifyForm});
       const verifyRaw=await verifyResponse.text();let transactions;try{transactions=JSON.parse(verifyRaw)}catch{return new Response("Unable to verify transaction",{status:502})}
-      const expectedAmount=isBalance?booking.balance_amount:booking.deposit_amount;
+      const expectedAmount=booking.total_amount;
       const verified=Array.isArray(transactions)&&transactions.some(t=>t.billExternalReferenceNo===order&&t.billpaymentStatus==="1"&&Math.abs(Number(t.billpaymentAmount)-Number(expectedAmount))<0.005);
       if(!verifyResponse.ok||!verified)return new Response("Payment transaction does not match booking",{status:400});
-      if(isBalance) await env.DB.prepare("UPDATE bookings SET balance_paid_at=?,balance_payment_reference=? WHERE id=?").bind(new Date().toISOString(),ref,bookingId).run();
+      
       else await env.DB.prepare("UPDATE bookings SET deposit_status='paid',status='confirmed',payment_reference=?,paid_at=? WHERE id=?").bind(ref,new Date().toISOString(),bookingId).run();
     }else if(status==="3" && !isBalance)await env.DB.prepare("UPDATE bookings SET deposit_status='failed',status='payment_failed',payment_reference=? WHERE id=?").bind(ref,bookingId).run();
     return new Response("OK");
@@ -109,13 +109,9 @@ export default {
     if(!env.ADMIN_TOKEN || request.headers.get("authorization")!=="Bearer "+env.ADMIN_TOKEN)return json({error:"Unauthorized"},401);
     const {bookingId}=await request.json();
     const booking=await env.DB.prepare("SELECT * FROM bookings WHERE id=?").bind(bookingId).first();
-    if(!booking || booking.deposit_status!=="paid")return json({error:"A paid deposit is required before completion."},400);
+    if(!booking || booking.deposit_status!=="paid")return json({error:"Full payment is required before completion."},400);
     await env.DB.prepare("UPDATE bookings SET status='completed',completed_at=? WHERE id=?").bind(new Date().toISOString(),bookingId).run();
-    try{
-      const paymentUrl=await createBill(env,{id:booking.id,name:booking.customer_name,email:booking.email,phone:booking.phone,balance:booking.balance_amount},url.origin,"balance");
-      await env.DB.prepare("UPDATE bookings SET balance_payment_url=? WHERE id=?").bind(paymentUrl,bookingId).run();
-      return json({success:true,paymentUrl,balance:booking.balance_amount});
-    }catch(e){return json({error:e.message},503)}
+    return json({success:true,fullyPaid:true});
    }
    if(path==="/api/admin/pricing" && request.method==="POST"){
     if(!env.ADMIN_TOKEN || request.headers.get("authorization")!=="Bearer "+env.ADMIN_TOKEN)return json({error:"Unauthorized"},401);
