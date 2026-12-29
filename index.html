@@ -114,7 +114,7 @@
 <div class="field"><label for="service">Cleaning type</label><select id="service" required><option value="residential">Residential</option><option value="office">Office</option></select></div>
 <div class="field"><label for="sqft">Floor area (sqft)</label><input id="sqft" type="number" min="100" max="100000" step="1" value="1000" required><span class="hint">Enter total area to be cleaned.</span></div>
 <div class="field"><label for="date">Preferred date</label><input id="date" type="date" required></div>
-<div class="field"><label for="slot">Preferred time</label><select id="slot" required><option value="09:00-12:00">9:00 AM – 12:00 PM</option><option value="13:00-16:00">1:00 PM – 4:00 PM</option><option value="16:00-19:00">4:00 PM – 7:00 PM</option></select></div>
+<div class="field"><label for="slot">Preferred time</label><select id="slot" required><option value="09:00-12:00">9:00 AM – 12:00 PM</option><option value="13:00-16:00">1:00 PM – 4:00 PM</option><option value="16:00-19:00">4:00 PM – 7:00 PM</option></select><span class="hint" id="slotAvailability" aria-live="polite">Checking availability…</span></div>
 <div class="field full"><label for="address">Service address</label><input id="address" required maxlength="250" placeholder="Full address, area, postcode"></div>
 <div class="field"><label for="name">Full name</label><input id="name" required maxlength="100" autocomplete="name"></div>
 <div class="field"><label for="phone">Phone number</label><input id="phone" required maxlength="25" autocomplete="tel" placeholder="+60"></div>
@@ -177,7 +177,15 @@ $('subscriptionForm').addEventListener('submit',async e=>{
 
 async function loadConfig(){try{const r=await fetch('/api/config');if(!r.ok)throw Error();config=await r.json();renderAddons()}catch(e){config={rates:{residential:0.8,office:0.65},minimum:150,addons:[{id:'sofa',name:'Sofa deep clean',price:120},{id:'mattress',name:'Mattress cleaning',price:90},{id:'fridge',name:'Inside refrigerator',price:45},{id:'oven',name:'Oven deep clean',price:65},{id:'windows',name:'Interior window cleaning',price:80},{id:'carpet',name:'Carpet extraction',price:100}]};renderAddons();subCalc();toast('Showing indicative rates. Live booking requires the service API to be configured.')}calc();subCalc()}
 async function book(){const form=$('bookingForm');if(!form.reportValidity())return;const q=calc();if(q.total<=0){toast('Online booking is not yet configured. Please contact the cleaning team.');return}const payload={service:q.type,sqft:q.area,addons:q.addons,date:$('date').value,slot:$('slot').value,address:$('address').value,name:$('name').value,phone:$('phone').value,email:$('email').value,notes:$('notes').value};$('bookBtn').disabled=true;$('bookBtn').textContent='Preparing secure payment…';try{const r=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to create booking');if(data.paymentUrl){location.href=data.paymentUrl}else{throw Error('Payment gateway is not configured. Booking was not confirmed.')}}catch(e){toast(e.message)}finally{$('bookBtn').disabled=false;$('bookBtn').textContent='Continue to full payment ↗'}}
-$('bookBtn').addEventListener('click',book);['service','sqft'].forEach(id=>$(id).addEventListener('input',calc));$('year').textContent=new Date().getFullYear();const d=new Date();d.setDate(d.getDate()+1);$('date').min=d.toISOString().slice(0,10);$('date').value=$('date').min;loadConfig();
+async function checkSlotAvailability(){
+ const date=$('date').value,slot=$('slot').value,info=$('slotAvailability'),button=$('bookBtn');
+ if(!date){info.textContent='Choose a date to check availability.';button.disabled=true;return}
+ info.textContent='Checking slot availability…';button.disabled=true;
+ try{const r=await fetch('/api/availability?date='+encodeURIComponent(date)+'&slot='+encodeURIComponent(slot));const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to check availability');if(d.available){info.textContent='✓ This time slot is available.';button.disabled=false}else{info.textContent='✕ This slot is fully booked. Please choose another time or date.';button.disabled=true}}
+ catch(e){info.textContent='Availability could not be checked. Please try again.';button.disabled=true}
+}
+$('date').addEventListener('change',checkSlotAvailability);$('slot').addEventListener('change',checkSlotAvailability);
+$('bookBtn').addEventListener('click',book);['service','sqft'].forEach(id=>$(id).addEventListener('input',calc));checkSlotAvailability();$('year').textContent=new Date().getFullYear();const d=new Date();d.setDate(d.getDate()+1);$('date').min=d.toISOString().slice(0,10);$('date').value=$('date').min;loadConfig();
 let deferredInstallPrompt=null;
 const installButton=$('installBtn');
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
