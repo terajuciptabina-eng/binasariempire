@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Binasari Empire Admin</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no"><title>Binasari Empire Admin</title>
 <meta name="description" content="Binasari Empire operations dashboard for managing cleaning bookings, team availability, pricing and subscriptions.">
 <meta name="theme-color" content="#153d31">
 <meta name="robots" content="noindex,nofollow">
@@ -71,6 +71,9 @@ body{width:100%;max-width:100%;min-width:0;overflow-x:clip}
  #installApp{font-size:11px;padding:8px}
 }
 
+/* Prevent accidental pinch/double-tap zoom in supported mobile browsers */
+html,body{touch-action:pan-x pan-y}
+button,a,input,textarea,select{touch-action:manipulation}
 /* Final iPhone layout containment */
 @media(max-width:760px){
  html,body{margin:0!important;padding:0!important;width:100%!important;max-width:100%!important;overflow-x:hidden!important}
