@@ -50,7 +50,7 @@ async function createBill(env, booking, origin){
   });
   const response=await fetch("https://toyyibpay.com/index.php/api/createBill",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
   const raw=await response.text();let result;try{result=JSON.parse(raw)}catch{throw new Error("Payment gateway returned an invalid response")}
-  if(!response.ok || !Array.isArray(result) || !result[0]?.BillCode) throw new Error("Unable to create deposit payment bill");
+  if(!response.ok || !Array.isArray(result) || !result[0]?.BillCode) throw new Error("Unable to create full payment bill");
   return "https://toyyibpay.com/"+result[0].BillCode;
 }
 export default {
