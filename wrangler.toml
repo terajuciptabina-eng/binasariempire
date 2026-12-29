@@ -11,7 +11,7 @@ exclude = ["worker.js", "wrangler.toml", "schema.sql", "README.md", ".github/**"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "eaglecleaning"
+database_name = "binasariempire"
 database_id = "REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID"
 
 [vars]
