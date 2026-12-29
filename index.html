@@ -185,7 +185,7 @@ async function checkSlotAvailability(){
  catch(e){info.textContent='Availability could not be checked. Please try again.';button.disabled=true}
 }
 $('date').addEventListener('change',checkSlotAvailability);$('slot').addEventListener('change',checkSlotAvailability);
-$('bookBtn').addEventListener('click',book);['service','sqft'].forEach(id=>$(id).addEventListener('input',calc));checkSlotAvailability();$('year').textContent=new Date().getFullYear();const d=new Date();d.setDate(d.getDate()+1);$('date').min=d.toISOString().slice(0,10);$('date').value=$('date').min;loadConfig();
+$('bookBtn').addEventListener('click',book);['service','sqft'].forEach(id=>$(id).addEventListener('input',calc));$('year').textContent=new Date().getFullYear();const d=new Date();d.setDate(d.getDate()+1);$('date').min=d.toISOString().slice(0,10);$('date').value=$('date').min;checkSlotAvailability();loadConfig();
 let deferredInstallPrompt=null;
 const installButton=$('installBtn');
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
