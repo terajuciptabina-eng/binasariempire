@@ -53,9 +53,11 @@ jobs:
       - name: Generate crawler-compatible PNG social preview
         run: |
           sudo apt-get update
-          sudo apt-get install -y librsvg2-bin
-          rsvg-convert --width 1200 --height 630 og-image.svg > og-image.png
-          file og-image.png
+          sudo apt-get install -y librsvg2-bin imagemagick
+          mkdir -p images
+          rsvg-convert --format=png --width 1200 --height 630 og-image.svg > /tmp/binasari-og.png
+          magick /tmp/binasari-og.png -strip -quality 90 images/binasariempire-social-preview.jpg
+          identify images/binasariempire-social-preview.jpg
       - name: Deploy Worker and static site
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
