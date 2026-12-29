@@ -37,11 +37,11 @@ async function md5(text){
   return [a0,b0,c0,d0].map(n=>[0,1,2,3].map(i=>((n>>>(i*8))&255).toString(16).padStart(2,"0")).join("")).join("");
 }
 async function createBill(env, booking, origin){
-  if(!env.TOYYIBPAY_SECRET_KEY || !env.TOYYIBPAY_CATEGORY_CODE) throw new Error("Full payment is not configured yet. Please contact Eagle Cleaning.");
+  if(!env.TOYYIBPAY_SECRET_KEY || !env.TOYYIBPAY_CATEGORY_CODE) throw new Error("Full payment is not configured yet. Please contact Binasari Empire.");
   const amount=Math.round(Number(booking.total)*100);
   const form=new URLSearchParams({
     userSecretKey:env.TOYYIBPAY_SECRET_KEY, categoryCode:env.TOYYIBPAY_CATEGORY_CODE,
-    billName:"Eagle Cleaning Full Payment", billDescription:"Full payment for Eagle Cleaning booking",
+    billName:"Binasari Empire Full Payment", billDescription:"Full payment for Binasari Empire booking",
     billPriceSetting:"1", billPayorInfo:"1", billAmount:String(amount),
     billReturnUrl:(env.PUBLIC_URL||origin)+"/?payment=success",
     billCallbackUrl:(env.PUBLIC_URL||origin)+"/api/payments/toyyibpay/callback",
