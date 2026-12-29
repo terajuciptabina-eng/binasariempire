@@ -34,6 +34,23 @@
 @media(max-width:900px){.hero-grid{gap:36px}.hero-visual{height:420px}.float-card{left:-14px}.float-rating{right:-12px}.navlinks{gap:19px}}
 @media(max-width:760px){.wrap{width:min(100% - 36px,1180px)}.nav{height:72px}.navlinks{display:none}.navbtn{padding:12px 15px;font-size:12px}.hero{padding:50px 0 54px}.hero-grid,.booking-grid{grid-template-columns:1fr}.hero h1{font-size:clamp(47px,11vw,68px)}.hero-visual{height:390px;margin:4px 12px 0 18px}.float-card{left:-17px;top:28px}.float-rating{right:-12px;bottom:24px}.section{padding:60px 0}.summary{position:static}.services{grid-template-columns:1fr}.how{grid-template-columns:1fr}}
 @media(max-width:520px){.wrap{width:calc(100% - 30px)}.topline{font-size:9px}.brand{font-size:16px}.brandmark{width:37px;height:37px}.navbtn{font-size:11px;padding:11px 13px}.hero{padding-top:42px}.hero h1{font-size:49px}.hero-copy{font-size:14px}.hero-visual{height:330px;margin-left:10px;margin-right:8px}.photo-caption{left:19px;bottom:19px}.photo-caption strong{font-size:18px}.float-card{padding:11px 12px;top:19px;left:-9px}.float-rating{padding:12px 15px;right:-8px;bottom:17px}.hero-proof{margin-top:29px}.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.addons{grid-template-columns:1fr}.panel{padding:19px}.footer-inner{display:block}}
+
+/* Mobile hero composition: keep floating labels inside the photo without covering the caption. */
+@media(max-width:760px){
+  .hero-visual{height:370px;margin:8px 0 0;overflow:hidden;border-radius:24px}
+  .hero-photo{border-radius:24px}
+  .hero-note{display:none}
+  .float-card{left:12px;top:12px;right:12px;max-width:calc(100% - 24px);padding:11px 13px;gap:10px;border-radius:14px}
+  .float-card strong{font-size:12px}
+  .float-card small{font-size:10px}
+  .float-rating{right:12px;bottom:12px;max-width:48%;padding:12px 14px;border-radius:14px}
+  .float-rating strong{font-size:clamp(16px,4.5vw,20px);letter-spacing:-.6px;white-space:nowrap}
+  .float-rating small{font-size:10px}
+  .photo-caption{left:17px;bottom:18px;max-width:53%;padding-right:4px}
+  .photo-caption small{font-size:9px;letter-spacing:.12em}
+  .photo-caption strong{font-size:17px;line-height:1.2}
+}
+
 </style>
 </head>
 <body>
