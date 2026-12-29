@@ -1,4 +1,4 @@
-name: Deploy Eagle Cleaning
+name: Deploy Binasari Empire
 
 on:
   workflow_dispatch:
@@ -18,14 +18,14 @@ jobs:
           D1_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
           TP_KEY: ${{ secrets.TOYYIBPAY_SECRET_KEY }}
           TP_CATEGORY: ${{ secrets.TOYYIBPAY_CATEGORY_CODE }}
-          ADMIN_KEY: ${{ secrets.EAGLE_ADMIN_TOKEN }}
+          ADMIN_KEY: ${{ secrets.BINASARI_ADMIN_TOKEN }}
         run: |
           test -n "$CF_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN" && exit 1)
           test -n "$CF_ACCOUNT" || (echo "Missing CLOUDFLARE_ACCOUNT_ID" && exit 1)
           test -n "$D1_ID" || (echo "Missing CLOUDFLARE_D1_DATABASE_ID" && exit 1)
           test -n "$TP_KEY" || (echo "Missing TOYYIBPAY_SECRET_KEY" && exit 1)
           test -n "$TP_CATEGORY" || (echo "Missing TOYYIBPAY_CATEGORY_CODE" && exit 1)
-          test -n "$ADMIN_KEY" || (echo "Missing EAGLE_ADMIN_TOKEN" && exit 1)
+          test -n "$ADMIN_KEY" || (echo "Missing BINASARI_ADMIN_TOKEN" && exit 1)
       - name: Install Wrangler
         run: npm install --global wrangler@4
       - name: Configure D1 binding
@@ -43,7 +43,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TOYYIBPAY_SECRET_KEY: ${{ secrets.TOYYIBPAY_SECRET_KEY }}
           TOYYIBPAY_CATEGORY_CODE: ${{ secrets.TOYYIBPAY_CATEGORY_CODE }}
-          ADMIN_TOKEN: ${{ secrets.EAGLE_ADMIN_TOKEN }}
+          ADMIN_TOKEN: ${{ secrets.BINASARI_ADMIN_TOKEN }}
         run: |
           printf '%s' "$TOYYIBPAY_SECRET_KEY" | wrangler secret put TOYYIBPAY_SECRET_KEY
           printf '%s' "$TOYYIBPAY_CATEGORY_CODE" | wrangler secret put TOYYIBPAY_CATEGORY_CODE
