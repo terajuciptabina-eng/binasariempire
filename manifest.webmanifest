@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Binasari Empire",
+  "short_name": "Binasari",
+  "description": "Residential and office deep cleaning services.",
+  "start_url": "/?source=homescreen",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f8f5",
+  "theme_color": "#102a25",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
