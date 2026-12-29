@@ -45,7 +45,7 @@ async function createBill(env, booking, origin, paymentType="deposit"){
     billPriceSetting:"1", billPayorInfo:"1", billAmount:String(amount),
     billReturnUrl:(env.PUBLIC_URL||origin)+"/?payment=success",
     billCallbackUrl:(env.PUBLIC_URL||origin)+"/api/payments/toyyibpay/callback",
-    billExternalReferenceNo:paymentType==="balance"?booking.id+"-BAL":booking.id, billTo:booking.name, billEmail:booking.email, billPhone:String(booking.phone||"").replace(/\\D/g,""),
+    billExternalReferenceNo:paymentType==="balance"?booking.id+"-BAL":booking.id, billTo:booking.name, billEmail:booking.email, billPhone:String(booking.phone||"").replace(/\D/g,""),
     billPaymentChannel:"0", billChargeToCustomer:"0", billExpiryDays:"1"
   });
   const response=await fetch("https://toyyibpay.com/index.php/api/createBill",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
