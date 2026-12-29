@@ -59,6 +59,12 @@ export default {
   if(request.method==="OPTIONS") return new Response(null,{headers:corsHeaders});
   try{
    if(path==="/api/config" && request.method==="GET"){const cfg=await getConfig(env);return json(cfg);}
+   if(path==="/api/availability" && request.method==="GET"){
+    const date=String(url.searchParams.get("date")||""),slot=String(url.searchParams.get("slot")||"");
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!["09:00-12:00","13:00-16:00","16:00-19:00"].includes(slot))return json({error:"Choose a valid date and time slot."},400);
+    const occupied=await env.DB.prepare("SELECT COUNT(*) AS count FROM bookings WHERE service_date=? AND time_slot=? AND (status='confirmed' OR (status='pending_payment' AND datetime(created_at,'+15 minutes')>datetime('now')))").bind(date,slot).first();
+    return json({date,slot,available:Number(occupied?.count||0)===0});
+   }
    if(path==="/api/bookings" && request.method==="POST"){
     const p=await request.json();
     const required=["service","sqft","date","slot","address","name","phone","email"];
@@ -71,8 +77,9 @@ export default {
     const total=money(base+extras), deposit=total;
     if(total<=0)return json({error:"Pricing is not configured. Please contact the cleaning team."},503);
     const id="BE-"+crypto.randomUUID().slice(0,8).toUpperCase();
-    await env.DB.prepare("INSERT INTO bookings (id,service,sqft,addons_json,base_amount,addon_amount,total_amount,deposit_amount,balance_amount,service_date,time_slot,address,customer_name,phone,email,notes,status,deposit_status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-    .bind(id,p.service,sqft,JSON.stringify(ids),base,extras,total,deposit,0,p.date,p.slot,String(p.address).slice(0,250),String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.notes||"").slice(0,500),"pending_payment","unpaid",new Date().toISOString()).run();
+    const inserted=await env.DB.prepare("INSERT INTO bookings (id,service,sqft,addons_json,base_amount,addon_amount,total_amount,deposit_amount,balance_amount,service_date,time_slot,address,customer_name,phone,email,notes,status,deposit_status,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM bookings WHERE service_date=? AND time_slot=? AND (status='confirmed' OR (status='pending_payment' AND datetime(created_at,'+15 minutes')>datetime('now'))))")
+    .bind(id,p.service,sqft,JSON.stringify(ids),base,extras,total,deposit,0,p.date,p.slot,String(p.address).slice(0,250),String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.notes||"").slice(0,500),"pending_payment","unpaid",new Date().toISOString(),p.date,p.slot).run();
+    if(Number(inserted.meta?.changes||0)!==1)return json({error:"This time slot has just been booked. Please choose another date or time."},409);
     try{
       const paymentUrl=await createBill(env,{id,name:p.name,email:p.email,phone:p.phone,total},url.origin);
       await env.DB.prepare("UPDATE bookings SET payment_url=? WHERE id=?").bind(paymentUrl,id).run();
