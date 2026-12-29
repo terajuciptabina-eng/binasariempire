@@ -97,7 +97,7 @@ export default {
     const cfg=await request.json();if(!cfg.rates||!Array.isArray(cfg.addons)||!Number.isFinite(Number(cfg.minimum)))return json({error:"Invalid pricing settings"},400);
     await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('pricing',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(cfg)).run();return json({success:true});
    }
-   return json({error:"Not found"},404);
+   if(!path.startsWith("/api/") && env.ASSETS) return env.ASSETS.fetch(request);\n   return json({error:"Not found"},404);
   }catch(e){return json({error:"Server error",detail:env.ENVIRONMENT==="development"?String(e):undefined},500)}
  }
 };
