@@ -52,7 +52,7 @@ async function getConfig(env){
       const current = packages[id] || fallback;
       const rates = current.rates || {};
       if (Number(rates.residential || 0) <= 0 && Number(rates.office || 0) <= 0) {
-        packages[id] = { ...fallback, ...current, rates: { ...fallback.rates, ...rates }, minimum: Number(current.minimum || 0) > 0 ? current.minimum : fallback.minimum, enabled: true };
+        packages[id] = { ...fallback, ...current, rates: { residential: Number(rates.residential || 0) > 0 ? rates.residential : fallback.rates.residential, office: Number(rates.office || 0) > 0 ? rates.office : fallback.rates.office }, minimum: Number(current.minimum || 0) > 0 ? current.minimum : fallback.minimum, enabled: true };
       }
     }
     return { ...DEFAULTS, ...saved, packages };
