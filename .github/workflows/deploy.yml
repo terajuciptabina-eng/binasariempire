@@ -44,7 +44,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: wrangler d1 migrations apply binasariempire --remote --yes
+        run: wrangler d1 migrations apply binasariempire --remote --force
       - name: Generate crawler-compatible PNG social preview
         run: |
           sudo apt-get update
