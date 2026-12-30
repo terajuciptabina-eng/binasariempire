@@ -84,7 +84,8 @@ export default {
     const cfg=await getConfig(env), allowed=new Set(cfg.addons.map(a=>a.id)), ids=Array.isArray(p.addons)?[...new Set(p.addons)].filter(id=>allowed.has(id)):[];
     const base=money(Math.max(Number(cfg.minimum||0),sqft*Number(cfg.rates[p.service]||0)));
     const extras=money(ids.reduce((s,id)=>s+Number(cfg.addons.find(a=>a.id===id)?.price||0),0));
-    const total=money(base+extras), deposit=total;\n    const description=serviceDescription(p.service,sqft,ids,cfg.addons,p.notes,"");
+    const total=money(base+extras), deposit=total;
+    const description=serviceDescription(p.service,sqft,ids,cfg.addons,p.notes,"");
     if(total<=0)return json({error:"Pricing is not configured. Please contact the cleaning team."},503);
     const id="BE-"+crypto.randomUUID().slice(0,8).toUpperCase();
     const inserted=await env.DB.prepare("INSERT INTO bookings (id,service,sqft,addons_json,base_amount,addon_amount,total_amount,deposit_amount,balance_amount,service_date,time_slot,address,customer_name,phone,email,notes,service_description,status,deposit_status,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM bookings WHERE service_date=? AND time_slot=? AND (status='confirmed' OR (status='pending_payment' AND datetime(created_at,'+15 minutes')>datetime('now')))) < 2")
@@ -128,7 +129,8 @@ export default {
     const cfg=await getConfig(env), rate=Number(cfg.rates[p.service]||0), visit=money(Math.max(Number(cfg.minimum||0),sqft*rate));
     if(visit<=0)return json({error:"Pricing is not configured."},503);
     const visits={weekly:4,fortnightly:2,monthly:1}[p.frequency], original=money(visit*visits), discounted=money(original*0.9), discountedVisit=money(visit*0.9);
-    const description=serviceDescription(p.service,sqft,[],[],p.notes,p.frequency);\n    const id="BES-"+crypto.randomUUID().slice(0,8).toUpperCase();
+    const description=serviceDescription(p.service,sqft,[],[],p.notes,p.frequency);
+    const id="BES-"+crypto.randomUUID().slice(0,8).toUpperCase();
     await env.DB.prepare("INSERT INTO subscriptions (id,service,sqft,frequency,visits_per_month,rate_per_sqft,original_visit_amount,discounted_visit_amount,original_monthly_amount,discount_percent,monthly_amount,customer_name,phone,email,address,preferred_slot,start_date,notes,service_description,status,payment_provider,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .bind(id,p.service,sqft,p.frequency,visits,rate,visit,discountedVisit,original,10,discounted,String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.address).slice(0,250),String(p.slot).slice(0,30),p.startDate,String(p.notes||"").slice(0,500),description,"awaiting_payment","not_configured",new Date().toISOString()).run();
     return json({subscriptionId:id,status:"awaiting_payment",paymentConfigured:false,visitsPerMonth:visits,originalMonthlyAmount:original,discountPercent:10,monthlyAmount:discounted,discountedVisitAmount:discountedVisit},201);
