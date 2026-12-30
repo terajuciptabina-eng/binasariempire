@@ -12,6 +12,16 @@ const DEFAULTS = {
 };
 const json = (data, status=200) => new Response(JSON.stringify(data), { status, headers: { "content-type":"application/json; charset=utf-8", "cache-control":"no-store" } });
 const corsHeaders = { "access-control-allow-origin":"*", "access-control-allow-methods":"GET,POST,OPTIONS", "access-control-allow-headers":"content-type,authorization" };
+function serviceDescription(service,sqft,addonIds,addons,notes,frequency){
+ const type=service==="residential"?"Residential cleaning":"Office cleaning";
+ const scope=service==="residential"?["Dust and wipe accessible surfaces and furniture","Clean floors in agreed rooms and accessible areas","Clean kitchen worktops, sink and exterior surfaces","Clean bathroom fixtures, sinks, toilets and shower surfaces","Remove general rubbish from accessible bins"]:["Dust and wipe desks, worktops and accessible furniture","Clean floors in agreed office areas","Clean meeting rooms and shared spaces","Clean pantry worktops, sink and exterior surfaces","Clean washroom fixtures and accessible surfaces"];
+ const selected=(addonIds||[]).map(id=>{const a=(addons||[]).find(x=>x.id===id);return a?a.name:id});
+ const lines=[type+" · "+Number(sqft).toLocaleString("en-MY")+" sqft",...scope];
+ if(selected.length)lines.push("Additional services: "+selected.join(", "));
+ if(frequency)lines.push("Recurring schedule: "+frequency);
+ if(notes&&String(notes).trim())lines.push("Customer instructions: "+String(notes).trim().slice(0,500));
+ return lines.join("\n");
+}
 function validEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s||""); }
 function money(n){ return Math.round((Number(n)+Number.EPSILON)*100)/100; }
 async function getConfig(env){
@@ -74,11 +84,11 @@ export default {
     const cfg=await getConfig(env), allowed=new Set(cfg.addons.map(a=>a.id)), ids=Array.isArray(p.addons)?[...new Set(p.addons)].filter(id=>allowed.has(id)):[];
     const base=money(Math.max(Number(cfg.minimum||0),sqft*Number(cfg.rates[p.service]||0)));
     const extras=money(ids.reduce((s,id)=>s+Number(cfg.addons.find(a=>a.id===id)?.price||0),0));
-    const total=money(base+extras), deposit=total;
+    const total=money(base+extras), deposit=total;\n    const description=serviceDescription(p.service,sqft,ids,cfg.addons,p.notes,"");
     if(total<=0)return json({error:"Pricing is not configured. Please contact the cleaning team."},503);
     const id="BE-"+crypto.randomUUID().slice(0,8).toUpperCase();
-    const inserted=await env.DB.prepare("INSERT INTO bookings (id,service,sqft,addons_json,base_amount,addon_amount,total_amount,deposit_amount,balance_amount,service_date,time_slot,address,customer_name,phone,email,notes,status,deposit_status,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM bookings WHERE service_date=? AND time_slot=? AND (status='confirmed' OR (status='pending_payment' AND datetime(created_at,'+15 minutes')>datetime('now')))) < 2")
-    .bind(id,p.service,sqft,JSON.stringify(ids),base,extras,total,deposit,0,p.date,p.slot,String(p.address).slice(0,250),String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.notes||"").slice(0,500),"pending_payment","unpaid",new Date().toISOString(),p.date,p.slot).run();
+    const inserted=await env.DB.prepare("INSERT INTO bookings (id,service,sqft,addons_json,base_amount,addon_amount,total_amount,deposit_amount,balance_amount,service_date,time_slot,address,customer_name,phone,email,notes,service_description,status,deposit_status,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM bookings WHERE service_date=? AND time_slot=? AND (status='confirmed' OR (status='pending_payment' AND datetime(created_at,'+15 minutes')>datetime('now')))) < 2")
+    .bind(id,p.service,sqft,JSON.stringify(ids),base,extras,total,deposit,0,p.date,p.slot,String(p.address).slice(0,250),String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.notes||"").slice(0,500),description,"pending_payment","unpaid",new Date().toISOString(),p.date,p.slot).run();
     if(Number(inserted.meta?.changes||0)!==1)return json({error:"Both cleaning teams are already booked for this time slot. Please choose another date or time."},409);
     try{
       const paymentUrl=await createBill(env,{id,name:p.name,email:p.email,phone:p.phone,total},url.origin);
@@ -118,9 +128,9 @@ export default {
     const cfg=await getConfig(env), rate=Number(cfg.rates[p.service]||0), visit=money(Math.max(Number(cfg.minimum||0),sqft*rate));
     if(visit<=0)return json({error:"Pricing is not configured."},503);
     const visits={weekly:4,fortnightly:2,monthly:1}[p.frequency], original=money(visit*visits), discounted=money(original*0.9), discountedVisit=money(visit*0.9);
-    const id="BES-"+crypto.randomUUID().slice(0,8).toUpperCase();
-    await env.DB.prepare("INSERT INTO subscriptions (id,service,sqft,frequency,visits_per_month,rate_per_sqft,original_visit_amount,discounted_visit_amount,original_monthly_amount,discount_percent,monthly_amount,customer_name,phone,email,address,preferred_slot,start_date,notes,status,payment_provider,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-    .bind(id,p.service,sqft,p.frequency,visits,rate,visit,discountedVisit,original,10,discounted,String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.address).slice(0,250),String(p.slot).slice(0,30),p.startDate,String(p.notes||"").slice(0,500),"awaiting_payment","not_configured",new Date().toISOString()).run();
+    const description=serviceDescription(p.service,sqft,[],[],p.notes,p.frequency);\n    const id="BES-"+crypto.randomUUID().slice(0,8).toUpperCase();
+    await env.DB.prepare("INSERT INTO subscriptions (id,service,sqft,frequency,visits_per_month,rate_per_sqft,original_visit_amount,discounted_visit_amount,original_monthly_amount,discount_percent,monthly_amount,customer_name,phone,email,address,preferred_slot,start_date,notes,service_description,status,payment_provider,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(id,p.service,sqft,p.frequency,visits,rate,visit,discountedVisit,original,10,discounted,String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.address).slice(0,250),String(p.slot).slice(0,30),p.startDate,String(p.notes||"").slice(0,500),description,"awaiting_payment","not_configured",new Date().toISOString()).run();
     return json({subscriptionId:id,status:"awaiting_payment",paymentConfigured:false,visitsPerMonth:visits,originalMonthlyAmount:original,discountPercent:10,monthlyAmount:discounted,discountedVisitAmount:discountedVisit},201);
    }
    if(path==="/api/admin/subscriptions" && request.method==="GET"){
