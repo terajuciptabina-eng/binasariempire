@@ -78,18 +78,42 @@ async function md5(text){
 async function createBill(env, booking, origin){
   if(!env.TOYYIBPAY_SECRET_KEY || !env.TOYYIBPAY_CATEGORY_CODE) throw new Error("Full payment is not configured yet. Please contact Binasari Empire.");
   const amount=Math.round(Number(booking.total)*100);
+  if(!Number.isSafeInteger(amount)||amount<100)throw new Error("Payment amount must be at least RM1.00.");
+  const cleanName=String(booking.name||"Customer").replace(/[^A-Za-z0-9 ]/g," ").replace(/\\s+/g," ").trim().slice(0,100)||"Customer";
+  let phone=String(booking.phone||"").replace(/\\D/g,"");
+  if(phone.startsWith("60"))phone="0"+phone.slice(2);
+  if(!/^0\\d{8,10}$/.test(phone))throw new Error("Please enter a valid Malaysian phone number, for example 0123456789.");
   const form=new URLSearchParams({
-    userSecretKey:env.TOYYIBPAY_SECRET_KEY, categoryCode:env.TOYYIBPAY_CATEGORY_CODE,
-    billName:"Binasari Empire Full Payment", billDescription:"Full payment for Binasari Empire booking",
+    userSecretKey:String(env.TOYYIBPAY_SECRET_KEY).trim(),
+    categoryCode:String(env.TOYYIBPAY_CATEGORY_CODE).trim(),
+    billName:"Binasari Empire Payment",
+    billDescription:"Cleaning booking "+String(booking.id).replace(/[^A-Za-z0-9_]/g,"").slice(0,60),
     billPriceSetting:"1", billPayorInfo:"1", billAmount:String(amount),
     billReturnUrl:(env.PUBLIC_URL||origin)+"/?payment=success",
     billCallbackUrl:(env.PUBLIC_URL||origin)+"/api/payments/toyyibpay/callback",
-    billExternalReferenceNo:booking.id, billTo:booking.name, billEmail:booking.email, billPhone:String(booking.phone||"").replace(/\D/g,""),
-    billPaymentChannel:"0", billChargeToCustomer:"0", billExpiryDays:"1"
+    billExternalReferenceNo:String(booking.id),
+    billTo:cleanName,
+    billEmail:String(booking.email||"").trim(),
+    billPhone:phone,
+    billPaymentChannel:"0",
+    billExpiryDays:"1"
   });
-  const response=await fetch("https://toyyibpay.com/index.php/api/createBill",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
-  const raw=await response.text();let result;try{result=JSON.parse(raw)}catch{throw new Error("Payment gateway returned an invalid response")}
-  if(!response.ok || !Array.isArray(result) || !result[0]?.BillCode) throw new Error("Unable to create full payment bill");
+  const response=await fetch("https://toyyibpay.com/index.php/api/createBill",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form.toString()});
+  const raw=(await response.text()).trim();
+  let result;
+  try{result=JSON.parse(raw)}catch{
+    const code=raw.replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim().slice(0,180);
+    if(code.includes("KEY-DID-NOT-EXIST"))throw new Error("ToyyibPay rejected the Secret Key. Check that the live Secret Key belongs to the active account.");
+    if(code.includes("CATEGORY-NOT-MATCH"))throw new Error("ToyyibPay Category Code does not match this account's Secret Key.");
+    if(code.includes("CATEGORY-IS-INACTIVE"))throw new Error("The ToyyibPay payment category is inactive. Activate it in ToyyibPay.");
+    if(code.includes("BILL-INFO-NOT-EXIST"))throw new Error("ToyyibPay requires customer name, email and phone. Please check the details.");
+    if(code.includes("INVALID-EMAIL-FORMAT"))throw new Error("ToyyibPay rejected the customer email address.");
+    if(code.includes("[FALSE]")||code==="FALSE")throw new Error("ToyyibPay could not create the payment bill. Please retry or contact ToyyibPay support.");
+    throw new Error("ToyyibPay did not return a valid bill code. Gateway response: "+(code||"empty response"));
+  }
+  if(!response.ok)throw new Error("ToyyibPay request failed (HTTP "+response.status+").");
+  if(result&& !Array.isArray(result) && result.status==="error")throw new Error("ToyyibPay: "+String(result.msg||"Unable to create payment bill."));
+  if(!Array.isArray(result)||!result[0]?.BillCode)throw new Error("ToyyibPay returned an unexpected response. Please check the payment account and category settings.");
   return "https://toyyibpay.com/"+result[0].BillCode;
 }
 
