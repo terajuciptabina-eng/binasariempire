@@ -79,10 +79,10 @@ async function createBill(env, booking, origin){
   if(!env.TOYYIBPAY_SECRET_KEY || !env.TOYYIBPAY_CATEGORY_CODE) throw new Error("Full payment is not configured yet. Please contact Binasari Empire.");
   const amount=Math.round(Number(booking.total)*100);
   if(!Number.isSafeInteger(amount)||amount<100)throw new Error("Payment amount must be at least RM1.00.");
-  const cleanName=String(booking.name||"Customer").replace(/[^A-Za-z0-9 ]/g," ").replace(/\\s+/g," ").trim().slice(0,100)||"Customer";
-  let phone=String(booking.phone||"").replace(/\\D/g,"");
+  const cleanName=String(booking.name||"Customer").replace(/[^A-Za-z0-9 ]/g," ").replace(/\s+/g," ").trim().slice(0,100)||"Customer";
+  let phone=String(booking.phone||"").replace(/\D/g,"");
   if(phone.startsWith("60"))phone="0"+phone.slice(2);
-  if(!/^0\\d{8,10}$/.test(phone))throw new Error("Please enter a valid Malaysian phone number, for example 0123456789.");
+  if(!/^0\d{8,10}$/.test(phone))throw new Error("Please enter a valid Malaysian phone number, for example 0123456789.");
   const form=new URLSearchParams({
     userSecretKey:String(env.TOYYIBPAY_SECRET_KEY).trim(),
     categoryCode:String(env.TOYYIBPAY_CATEGORY_CODE).trim(),
@@ -102,7 +102,7 @@ async function createBill(env, booking, origin){
   const raw=(await response.text()).trim();
   let result;
   try{result=JSON.parse(raw)}catch{
-    const code=raw.replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim().slice(0,180);
+    const code=raw.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,180);
     if(code.includes("KEY-DID-NOT-EXIST"))throw new Error("ToyyibPay rejected the Secret Key. Check that the live Secret Key belongs to the active account.");
     if(code.includes("CATEGORY-NOT-MATCH"))throw new Error("ToyyibPay Category Code does not match this account's Secret Key.");
     if(code.includes("CATEGORY-IS-INACTIVE"))throw new Error("The ToyyibPay payment category is inactive. Activate it in ToyyibPay.");
