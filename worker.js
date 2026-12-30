@@ -96,7 +96,7 @@ async function createPaypalSubscription(env,record,origin){
  let product=await env.DB.prepare("SELECT value FROM settings WHERE key='paypal_product_id'").first();
  let productId=product?.value;
  if(!productId){
-  const p=await paypalRequest(env,token,"/v1/catalogs/products",{name:"Binasari Empire Cleaning Subscription",description:"Recurring residential and office cleaning services",type:"SERVICE",category:"GENERAL_SERVICES",home_url:env.PUBLIC_URL||origin},"BE-PRODUCT-"+crypto.randomUUID());
+  const p=await paypalRequest(env,token,"/v1/catalogs/products",{name:"Binasari Empire Cleaning Subscription",description:"Recurring residential and office cleaning services",type:"SERVICE",home_url:env.PUBLIC_URL||origin},"BE-PRODUCT-"+crypto.randomUUID());
   productId=p.id;
   await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('paypal_product_id',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(productId).run();
  }
