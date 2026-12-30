@@ -144,7 +144,7 @@ export default {
    if(path==="/api/config" && request.method==="GET"){const cfg=await getConfig(env);return json(cfg);}
    if(path==="/api/availability" && request.method==="GET"){
     const date=String(url.searchParams.get("date")||""),slot=String(url.searchParams.get("slot")||"");
-    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!["09:00-12:00","13:00-16:00","16:00-19:00"].includes(slot))return json({error:"Choose a valid date and time slot."},400);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!["09:00-12:00","13:00-16:00","16:00-19:00"].includes(slot))return json({error:"Choose a valid date and time slot."},400);
     const occupied=await env.DB.prepare("SELECT COUNT(*) AS count FROM bookings WHERE service_date=? AND time_slot=? AND (status='confirmed' OR (status='pending_payment' AND datetime(created_at,'+15 minutes')>datetime('now')))").bind(date,slot).first();
     return json({date,slot,available:Number(occupied?.count||0)<2,bookedTeams:Number(occupied?.count||0),capacity:2,remainingTeams:Math.max(0,2-Number(occupied?.count||0))});
    }
