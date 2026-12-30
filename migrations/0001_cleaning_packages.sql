@@ -1,0 +1,2 @@
+ALTER TABLE bookings ADD COLUMN package TEXT NOT NULL DEFAULT 'basic';
+ALTER TABLE subscriptions ADD COLUMN package TEXT NOT NULL DEFAULT 'basic';
