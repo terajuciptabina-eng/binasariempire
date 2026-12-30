@@ -87,7 +87,7 @@ async function createBill(env, booking, origin){
     userSecretKey:String(env.TOYYIBPAY_SECRET_KEY).trim(),
     categoryCode:String(env.TOYYIBPAY_CATEGORY_CODE).trim(),
     billName:"Binasari Empire Payment",
-    billDescription:"Cleaning booking "+String(booking.id).replace(/[^A-Za-z0-9_]/g,"").slice(0,60),
+    billDescription:("Cleaning booking "+String(booking.id).replace(/[^A-Za-z0-9_]/g,"_")).slice(0,100),
     billPriceSetting:"1", billPayorInfo:"1", billAmount:String(amount),
     billReturnUrl:(env.PUBLIC_URL||origin)+"/?payment=success",
     billCallbackUrl:(env.PUBLIC_URL||origin)+"/api/payments/toyyibpay/callback",
