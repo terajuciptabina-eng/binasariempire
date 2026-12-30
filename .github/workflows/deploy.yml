@@ -21,6 +21,10 @@ jobs:
           TP_KEY: ${{ secrets.TOYYIBPAY_SECRET_KEY }}
           TP_CATEGORY: ${{ secrets.TOYYIBPAY_CATEGORY_CODE }}
           ADMIN_KEY: ${{ secrets.BINASARI_ADMIN_TOKEN }}
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
+          PAYPAL_MODE: ${{ secrets.PAYPAL_MODE }}
+          PAYPAL_WEBHOOK_ID: ${{ secrets.PAYPAL_WEBHOOK_ID }}
         run: |
           test -n "$CF_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN" && exit 1)
           test -n "$CF_ACCOUNT" || (echo "Missing CLOUDFLARE_ACCOUNT_ID" && exit 1)
@@ -65,7 +69,15 @@ jobs:
           TOYYIBPAY_SECRET_KEY: ${{ secrets.TOYYIBPAY_SECRET_KEY }}
           TOYYIBPAY_CATEGORY_CODE: ${{ secrets.TOYYIBPAY_CATEGORY_CODE }}
           ADMIN_TOKEN: ${{ secrets.BINASARI_ADMIN_TOKEN }}
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
+          PAYPAL_MODE: ${{ secrets.PAYPAL_MODE }}
+          PAYPAL_WEBHOOK_ID: ${{ secrets.PAYPAL_WEBHOOK_ID }}
         run: |
           printf '%s' "$TOYYIBPAY_SECRET_KEY" | wrangler secret put TOYYIBPAY_SECRET_KEY
           printf '%s' "$TOYYIBPAY_CATEGORY_CODE" | wrangler secret put TOYYIBPAY_CATEGORY_CODE
           printf '%s' "$ADMIN_TOKEN" | wrangler secret put ADMIN_TOKEN
+          if [ -n "$PAYPAL_CLIENT_ID" ]; then printf '%s' "$PAYPAL_CLIENT_ID" | wrangler secret put PAYPAL_CLIENT_ID; fi
+          if [ -n "$PAYPAL_CLIENT_SECRET" ]; then printf '%s' "$PAYPAL_CLIENT_SECRET" | wrangler secret put PAYPAL_CLIENT_SECRET; fi
+          if [ -n "$PAYPAL_MODE" ]; then printf '%s' "$PAYPAL_MODE" | wrangler secret put PAYPAL_MODE; fi
+          if [ -n "$PAYPAL_WEBHOOK_ID" ]; then printf '%s' "$PAYPAL_WEBHOOK_ID" | wrangler secret put PAYPAL_WEBHOOK_ID; fi
