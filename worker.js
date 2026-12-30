@@ -81,6 +81,11 @@ async function createBill(env, booking, origin){
 }
 
 function paypalBase(env){return env.PAYPAL_MODE==="live"?"https://api-m.paypal.com":"https://api-m.sandbox.paypal.com";}
+function paypalAssertion(env){
+ if(!env.PAYPAL_CLIENT_ID||!env.PAYPAL_SELLER_PAYER_ID)throw new Error("PayPal partner onboarding details are missing.");
+ const enc=v=>btoa(unescape(encodeURIComponent(JSON.stringify(v)))).replace(/=+$/,"");
+ return enc({alg:"none"})+"."+enc({iss:env.PAYPAL_CLIENT_ID,payer_id:env.PAYPAL_SELLER_PAYER_ID})+".";
+}
 async function paypalToken(env){
  if(!env.PAYPAL_CLIENT_ID||!env.PAYPAL_CLIENT_SECRET)throw new Error("PayPal recurring payments are not configured yet.");
  const auth=btoa(env.PAYPAL_CLIENT_ID+":"+env.PAYPAL_CLIENT_SECRET);
@@ -88,7 +93,10 @@ async function paypalToken(env){
  const d=await r.json();if(!r.ok||!d.access_token)throw new Error("Unable to authenticate with PayPal.");return d.access_token;
 }
 async function paypalRequest(env,token,path,body,requestId){
- const r=await fetch(paypalBase(env)+path,{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json","paypal-request-id":requestId},body:JSON.stringify(body)});
+ const headers={authorization:"Bearer "+token,"content-type":"application/json","paypal-request-id":requestId};
+ if(env.PAYPAL_BN_CODE)headers["paypal-partner-attribution-id"]=env.PAYPAL_BN_CODE;
+ if(env.PAYPAL_SELLER_PAYER_ID)headers["paypal-auth-assertion"]=paypalAssertion(env);
+ const r=await fetch(paypalBase(env)+path,{method:"POST",headers,body:JSON.stringify(body)});
  const d=await r.json();if(!r.ok)throw new Error(d.message||d.details?.[0]?.description||"PayPal request failed.");return d;
 }
 async function createPaypalSubscription(env,record,origin){
@@ -210,7 +218,7 @@ export default {
     await env.DB.prepare("INSERT INTO subscriptions (id,service,package,sqft,frequency,visits_per_month,rate_per_sqft,original_visit_amount,discounted_visit_amount,original_monthly_amount,discount_percent,monthly_amount,customer_name,phone,email,address,preferred_slot,start_date,notes,service_description,status,payment_provider,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .bind(id,p.service,packageId,sqft,p.frequency,visits,rate,visit,discountedVisit,original,10,discounted,String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.address).slice(0,250),String(p.slot).slice(0,30),p.startDate,String(p.notes||"").slice(0,500),description,"awaiting_payment","not_configured",new Date().toISOString()).run();
     const record={id,package:packageId,service:p.service,frequency:p.frequency,monthly_amount:discounted,customer_name:String(p.name).slice(0,100),email:String(p.email).slice(0,120)};
-    if(env.PAYPAL_CLIENT_ID&&env.PAYPAL_CLIENT_SECRET){
+    if(env.PAYPAL_CLIENT_ID&&env.PAYPAL_CLIENT_SECRET&&env.PAYPAL_BN_CODE&&env.PAYPAL_SELLER_PAYER_ID){
      try{const payment=await createPaypalSubscription(env,record,url.origin);return json({...payment,status:"pending_paypal_approval",visitsPerMonth:visits,discountPercent:10},201)}
      catch(e){await env.DB.prepare("UPDATE subscriptions SET status='payment_setup_error' WHERE id=?").bind(id).run();return json({error:e.message,subscriptionId:id},503)}
     }
