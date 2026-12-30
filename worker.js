@@ -1,8 +1,8 @@
 const DEFAULTS = {
   packages: {
     basic: { name: "Basic Cleaning", rates: { residential: 0.8, office: 0.65 }, minimum: 150, enabled: true, subscription: true },
-    deep: { name: "Deep Cleaning", rates: { residential: 0, office: 0 }, minimum: 0, enabled: false, subscription: true },
-    post_renovation: { name: "Post Renovation", rates: { residential: 0, office: 0 }, minimum: 0, enabled: false, subscription: false }
+    deep: { name: "Deep Cleaning", rates: { residential: 1.0, office: 1.0 }, minimum: 300, enabled: true, subscription: true },
+    post_renovation: { name: "Post Renovation", rates: { residential: 1.4, office: 1.4 }, minimum: 500, enabled: true, subscription: false }
   },
   rates: { residential: 0.8, office: 0.65 },
   minimum: 150,
@@ -43,7 +43,20 @@ function money(n){ return Math.round((Number(n)+Number.EPSILON)*100)/100; }
 async function getConfig(env){
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key='pricing'").first();
   if (!row) return DEFAULTS;
-  try { return { ...DEFAULTS, ...JSON.parse(row.value) }; } catch { return DEFAULTS; }
+  try {
+    const saved = JSON.parse(row.value);
+    const packages = { ...DEFAULTS.packages, ...(saved.packages || {}) };
+    // Promote the original zero-rate placeholders to the approved launch rates.
+    for (const id of ["deep", "post_renovation"]) {
+      const fallback = DEFAULTS.packages[id];
+      const current = packages[id] || fallback;
+      const rates = current.rates || {};
+      if (Number(rates.residential || 0) <= 0 && Number(rates.office || 0) <= 0) {
+        packages[id] = { ...fallback, ...current, rates: { ...fallback.rates, ...rates }, minimum: Number(current.minimum || 0) > 0 ? current.minimum : fallback.minimum, enabled: true };
+      }
+    }
+    return { ...DEFAULTS, ...saved, packages };
+  } catch { return DEFAULTS; }
 }
 async function md5(text){
   // MD5 implementation for ToyyibPay's documented callback signature.
