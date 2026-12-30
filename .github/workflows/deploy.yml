@@ -25,6 +25,8 @@ jobs:
           PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
           PAYPAL_MODE: ${{ secrets.PAYPAL_MODE }}
           PAYPAL_WEBHOOK_ID: ${{ secrets.PAYPAL_WEBHOOK_ID }}
+          PAYPAL_BN_CODE: ${{ secrets.PAYPAL_BN_CODE }}
+          PAYPAL_SELLER_PAYER_ID: ${{ secrets.PAYPAL_SELLER_PAYER_ID }}
         run: |
           test -n "$CF_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN" && exit 1)
           test -n "$CF_ACCOUNT" || (echo "Missing CLOUDFLARE_ACCOUNT_ID" && exit 1)
@@ -81,3 +83,5 @@ jobs:
           if [ -n "$PAYPAL_CLIENT_SECRET" ]; then printf '%s' "$PAYPAL_CLIENT_SECRET" | wrangler secret put PAYPAL_CLIENT_SECRET; fi
           if [ -n "$PAYPAL_MODE" ]; then printf '%s' "$PAYPAL_MODE" | wrangler secret put PAYPAL_MODE; fi
           if [ -n "$PAYPAL_WEBHOOK_ID" ]; then printf '%s' "$PAYPAL_WEBHOOK_ID" | wrangler secret put PAYPAL_WEBHOOK_ID; fi
+          if [ -n "$PAYPAL_BN_CODE" ]; then printf '%s' "$PAYPAL_BN_CODE" | wrangler secret put PAYPAL_BN_CODE; fi
+          if [ -n "$PAYPAL_SELLER_PAYER_ID" ]; then printf '%s' "$PAYPAL_SELLER_PAYER_ID" | wrangler secret put PAYPAL_SELLER_PAYER_ID; fi
