@@ -79,6 +79,42 @@ async function createBill(env, booking, origin){
   if(!response.ok || !Array.isArray(result) || !result[0]?.BillCode) throw new Error("Unable to create full payment bill");
   return "https://toyyibpay.com/"+result[0].BillCode;
 }
+
+function paypalBase(env){return env.PAYPAL_MODE==="live"?"https://api-m.paypal.com":"https://api-m.sandbox.paypal.com";}
+async function paypalToken(env){
+ if(!env.PAYPAL_CLIENT_ID||!env.PAYPAL_CLIENT_SECRET)throw new Error("PayPal recurring payments are not configured yet.");
+ const auth=btoa(env.PAYPAL_CLIENT_ID+":"+env.PAYPAL_CLIENT_SECRET);
+ const r=await fetch(paypalBase(env)+"/v1/oauth2/token",{method:"POST",headers:{authorization:"Basic "+auth,"content-type":"application/x-www-form-urlencoded"},body:"grant_type=client_credentials"});
+ const d=await r.json();if(!r.ok||!d.access_token)throw new Error("Unable to authenticate with PayPal.");return d.access_token;
+}
+async function paypalRequest(env,token,path,body,requestId){
+ const r=await fetch(paypalBase(env)+path,{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json","paypal-request-id":requestId},body:JSON.stringify(body)});
+ const d=await r.json();if(!r.ok)throw new Error(d.message||d.details?.[0]?.description||"PayPal request failed.");return d;
+}
+async function createPaypalSubscription(env,record,origin){
+ const token=await paypalToken(env);
+ let product=await env.DB.prepare("SELECT value FROM settings WHERE key='paypal_product_id'").first();
+ let productId=product?.value;
+ if(!productId){
+  const p=await paypalRequest(env,token,"/v1/catalogs/products",{name:"Binasari Empire Cleaning Subscription",description:"Recurring residential and office cleaning services",type:"SERVICE",category:"GENERAL_SERVICES",home_url:env.PUBLIC_URL||origin},"BE-PRODUCT-"+crypto.randomUUID());
+  productId=p.id;
+  await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('paypal_product_id',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(productId).run();
+ }
+ const frequency={interval_unit:"MONTH",interval_count:1};
+ const plan=await paypalRequest(env,token,"/v1/billing/plans",{product_id:productId,name:"Cleaning plan RM"+Number(record.monthly_amount).toFixed(2)+" monthly",description:record.package+" "+record.service+" cleaning · "+record.frequency+" visits",billing_cycles:[{frequency,tenure_type:"REGULAR",sequence:1,total_cycles:0,pricing_scheme:{fixed_price:{value:Number(record.monthly_amount).toFixed(2),currency_code:"MYR"}}}],payment_preferences:{auto_bill_outstanding:true,setup_fee_failure_action:"CONTINUE",payment_failure_threshold:2}},"BE-PLAN-"+crypto.randomUUID());
+ await paypalRequest(env,token,"/v1/billing/plans/"+plan.id+"/activate",{},"BE-ACTIVATE-"+crypto.randomUUID());
+ const sub=await paypalRequest(env,token,"/v1/billing/subscriptions",{plan_id:plan.id,subscriber:{name:{given_name:String(record.customer_name).split(" ")[0].slice(0,100)},email_address:record.email},application_context:{brand_name:"Binasari Empire",locale:"en-MY",user_action:"SUBSCRIBE_NOW",shipping_preference:"NO_SHIPPING",payment_method:{payer_selected:"PAYPAL",payee_preferred:"IMMEDIATE_PAYMENT_REQUIRED"},return_url:(env.PUBLIC_URL||origin)+"/?subscription=approved",cancel_url:(env.PUBLIC_URL||origin)+"/?subscription=cancelled"}},"BE-SUB-"+record.id);
+ const approval=sub.links?.find(x=>x.rel==="approve")?.href;
+ if(!sub.id||!approval)throw new Error("PayPal did not return an approval link.");
+ await env.DB.prepare("UPDATE subscriptions SET paypal_subscription_id=?,paypal_plan_id=?,paypal_approval_url=?,paypal_status=?,payment_provider='paypal',status='pending_paypal_approval' WHERE id=?").bind(sub.id,plan.id,approval,sub.status||"APPROVAL_PENDING",record.id).run();
+ return {subscriptionId:record.id,paymentUrl:approval,monthlyAmount:record.monthly_amount,currency:"MYR"};
+}
+async function verifyPaypalWebhook(env,headers,event){
+ const token=await paypalToken(env);
+ const r=await fetch(paypalBase(env)+"/v1/notifications/verify-webhook-signature",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({auth_algo:headers.get("paypal-auth-algo"),cert_url:headers.get("paypal-cert-url"),transmission_id:headers.get("paypal-transmission-id"),transmission_sig:headers.get("paypal-transmission-sig"),transmission_time:headers.get("paypal-transmission-time"),webhook_id:env.PAYPAL_WEBHOOK_ID,webhook_event:event})});
+ const d=await r.json();return r.ok&&d.verification_status==="SUCCESS";
+}
+
 export default {
  async fetch(request,env){
   const url=new URL(request.url), path=url.pathname;
@@ -140,6 +176,24 @@ export default {
     return new Response("OK");
    }
 
+
+   if(path==="/api/payments/paypal/webhook" && request.method==="POST"){
+    if(!env.PAYPAL_WEBHOOK_ID)return new Response("Webhook not configured",{status:503});
+    const event=await request.json();
+    if(!await verifyPaypalWebhook(env,request.headers,event))return new Response("Invalid PayPal webhook signature",{status:401});
+    const resource=event.resource||{},paypalId=String(resource.id||resource.billing_agreement_id||"");
+    if(event.event_type==="BILLING.SUBSCRIPTION.ACTIVATED"){
+     await env.DB.prepare("UPDATE subscriptions SET status='active',paypal_status='ACTIVE',activated_at=? WHERE paypal_subscription_id=?").bind(new Date().toISOString(),paypalId).run();
+    }else if(event.event_type==="BILLING.SUBSCRIPTION.CANCELLED"){
+     await env.DB.prepare("UPDATE subscriptions SET status='cancelled',paypal_status='CANCELLED' WHERE paypal_subscription_id=?").bind(paypalId).run();
+    }else if(event.event_type==="BILLING.SUBSCRIPTION.SUSPENDED"||event.event_type==="BILLING.SUBSCRIPTION.PAYMENT.FAILED"){
+     await env.DB.prepare("UPDATE subscriptions SET status='payment_issue',paypal_status=? WHERE paypal_subscription_id=?").bind(event.event_type,paypalId).run();
+    }else if(event.event_type==="PAYMENT.SALE.COMPLETED"){
+     const sid=String(resource.billing_agreement_id||resource.id||"");
+     await env.DB.prepare("UPDATE subscriptions SET last_payment_at=?,last_payment_amount=? WHERE paypal_subscription_id=?").bind(new Date().toISOString(),Number(resource.amount?.total||resource.amount?.value||0),sid).run();
+    }
+    return new Response("OK");
+   }
    if(path==="/api/subscriptions" && request.method==="POST"){
     const p=await request.json();
     const required=["service","sqft","frequency","startDate","slot","address","name","phone","email"];
@@ -155,6 +209,11 @@ export default {
     const id="BES-"+crypto.randomUUID().slice(0,8).toUpperCase();
     await env.DB.prepare("INSERT INTO subscriptions (id,service,package,sqft,frequency,visits_per_month,rate_per_sqft,original_visit_amount,discounted_visit_amount,original_monthly_amount,discount_percent,monthly_amount,customer_name,phone,email,address,preferred_slot,start_date,notes,service_description,status,payment_provider,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .bind(id,p.service,packageId,sqft,p.frequency,visits,rate,visit,discountedVisit,original,10,discounted,String(p.name).slice(0,100),String(p.phone).slice(0,25),String(p.email).slice(0,120),String(p.address).slice(0,250),String(p.slot).slice(0,30),p.startDate,String(p.notes||"").slice(0,500),description,"awaiting_payment","not_configured",new Date().toISOString()).run();
+    const record={id,package:packageId,service:p.service,frequency:p.frequency,monthly_amount:discounted,customer_name:String(p.name).slice(0,100),email:String(p.email).slice(0,120)};
+    if(env.PAYPAL_CLIENT_ID&&env.PAYPAL_CLIENT_SECRET){
+     try{const payment=await createPaypalSubscription(env,record,url.origin);return json({...payment,status:"pending_paypal_approval",visitsPerMonth:visits,discountPercent:10},201)}
+     catch(e){await env.DB.prepare("UPDATE subscriptions SET status='payment_setup_error' WHERE id=?").bind(id).run();return json({error:e.message,subscriptionId:id},503)}
+    }
     return json({subscriptionId:id,status:"awaiting_payment",paymentConfigured:false,visitsPerMonth:visits,originalMonthlyAmount:original,discountPercent:10,monthlyAmount:discounted,discountedVisitAmount:discountedVisit},201);
    }
    if(path==="/api/admin/subscriptions" && request.method==="GET"){
